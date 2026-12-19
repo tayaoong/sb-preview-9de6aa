@@ -22,7 +22,7 @@ const JP_CATS = ['맛집', '숙박', '체험'];
 const JP_CITIES = ['도쿄', '오사카', '교토', '후쿠오카', '하코네', '야마나시'];
 const isJP = (c) => c && c.country === '일본';
 const TYPES = ['방문형', '배송형', '기자단'];
-const CHANNELS = ['블로그', '인스타', '유튜브'];
+const CHANNELS = ['블로그', '클립', '인스타', '릴스', '유튜브'];
 // 지역 두 단계: 시·도 → 세부 지역(묶음 이름: 실제 시·군·구 목록)
 const REGION_TREE = {
   서울: { '강남·논현': ['강남'], '서초·방배': ['서초'], '잠실·송파': ['송파'], '성수·건대': ['성동', '광진'], '홍대·연남·합정': ['마포'], '신촌·이대': ['서대문'], '이태원·용산': ['용산'], '종로·광화문': ['종로'], '명동·을지로': ['중구'], '여의도·영등포': ['영등포'], '강서·마곡': ['강서'], '관악·동작': ['관악', '동작'], '구로·금천': ['구로', '금천'], '강동·천호': ['강동'], '동대문·성북': ['동대문', '성북', '중랑'], '노원·도봉': ['노원', '도봉', '강북'], '은평·양천': ['은평', '양천'] },
@@ -102,6 +102,8 @@ function ddayTag(end, today) {
 }
 function chIcon(ch) {
   if (ch === '블로그') return '<i class="chi blog">B</i>';
+  if (ch === '클립') return '<i class="chi clip"><svg viewBox="0 0 24 24"><path d="M9 6.5v11l9-5.5z"/></svg></i>';
+  if (ch === '릴스') return '<i class="chi insta"><svg viewBox="0 0 24 24"><path d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1 2v2h12V6zm4 5v6l5-3z"/></svg></i>';
   if (ch === '인스타') return '<i class="chi insta"><svg viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 8a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/><circle cx="17.5" cy="6.5" r="1.5"/></svg></i>';
   return '<i class="chi yt"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></i>';
 }
@@ -686,7 +688,7 @@ function openModal(html, onMount) {
 
 function openApply(c) {
   const u = state.user;
-  const def = c.channel === '블로그' ? u.blog_url : c.channel === '인스타' ? u.insta_url : u.youtube_url;
+  const def = ['블로그', '클립'].includes(c.channel) ? u.blog_url : ['인스타', '릴스'].includes(c.channel) ? u.insta_url : u.youtube_url;
   openModal(`<form id="ap">
     <h2>체험 신청</h2><p class="sub">${titleHTML(c)}</p>
     <div class="fd"><label>활동할 ${esc(c.channel)} 주소</label><input name="sns_url" type="url" required placeholder="https://" value="${esc(def || '')}"></div>

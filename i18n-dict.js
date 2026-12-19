@@ -826,3 +826,8 @@ Object.assign(window.I18N_DICT, {
   "창원·마산": ["Changwon · Masan", "昌原・馬山"], "김해": ["Gimhae", "金海"], "진주": ["Jinju", "晋州"], "통영·거제": ["Tongyeong · Geoje", "統営・巨済"], "양산": ["Yangsan", "梁山"], "남해": ["Namhae", "南海"],
   "제주시": ["Jeju City", "済州市"], "서귀포": ["Seogwipo", "西帰浦"], "애월·한림": ["Aewol · Hallim", "涯月・翰林"], "성산·구좌": ["Seongsan · Gujwa", "城山・旧左"],
 });
+Object.assign(window.I18N_DICT, {
+  "클립": ["Naver Clip", "NAVERクリップ"], "릴스": ["Reels", "リール"],
+  "활동할 클립 주소": ["Your Naver Clip link", "投稿するNAVERクリップのURL"], "활동할 릴스 주소": ["Your Instagram link (for Reels)", "投稿するインスタのURL(リール用)"],
+  "네이버 클립 #개 (#초 이상)": ["# Naver Clip video (#s+)", "NAVERクリップ動画#本(#秒以上)"],
+});

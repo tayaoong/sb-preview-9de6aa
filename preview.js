@@ -15,10 +15,21 @@
     return ymd(d) + s.slice(10);
   };
 
+  // 데이터 버전: 예시 캠페인이 바뀌면 새로 받되, 보는 사람이 만든 가입·신청·등록 캠페인은 그대로 둠
+  const VER = DATA.ver || DATA.exported;
   function load() {
-    try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === DATA.exported) return s; } catch (e) { /* 새로 시작 */ }
-    const campaigns = DATA.campaigns.map((c) => ({ ...c, apply_end: shift(c.apply_end), announce_date: shift(c.announce_date), review_end: shift(c.review_end), created_at: shift(c.created_at) }));
-    return { v: DATA.exported, campaigns, users: [], apps: [], me: null, seq: { u: 1, a: 1, c: 1000 } };
+    const base = () => DATA.campaigns.map((c) => ({ ...c, apply_end: shift(c.apply_end), announce_date: shift(c.announce_date), review_end: shift(c.review_end), created_at: shift(c.created_at) }));
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* 새로 시작 */ }
+    if (s && s.v === VER) return s;
+    if (s && Array.isArray(s.campaigns)) {
+      const fresh = base();
+      const ids = new Set(fresh.map((c) => c.id));
+      const own = s.campaigns.filter((c) => c.id >= 1000 || !ids.has(c.id) && c.owner_id);
+      const keepIds = new Set([...ids, ...own.map((c) => c.id)]);
+      return { ...s, v: VER, campaigns: [...fresh, ...own], apps: (s.apps || []).filter((a) => keepIds.has(a.campaign_id)) };
+    }
+    return { v: VER, campaigns: base(), users: [], apps: [], me: null, seq: { u: 1, a: 1, c: 1000 } };
   }
   let S = load();
   const save = () => localStorage.setItem(KEY, JSON.stringify(S));
@@ -47,7 +58,7 @@
 
   const CATEGORIES = ['맛집', '뷰티', '숙박', '제품', '생활', '반려동물', '문화', '체험'];
   const TYPES = ['방문형', '배송형', '기자단'];
-  const CHANNELS = ['블로그', '인스타', '유튜브'];
+  const CHANNELS = ['블로그', '클립', '인스타', '릴스', '유튜브'];
   const COUNTRIES = ['한국', '일본'];
   const FIELDS = ['title', 'brand', 'category', 'type', 'channel', 'region', 'address', 'offer', 'mission', 'keywords', 'recruit_count',
     'apply_end', 'announce_date', 'review_end', 'image', 'hidden', 'intro', 'detail_images', 'visit_days', 'visit_time', 'reserve_info', 'notice', 'country'];
