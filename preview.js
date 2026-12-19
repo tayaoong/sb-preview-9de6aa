@@ -30,12 +30,15 @@
   const isUrl = (v) => /^https?:\/\/[^\s]+$/i.test(v);
   const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v);
   const appsOf = (cid) => S.apps.filter((a) => a.campaign_id === cid);
+  const isLive = (c) => !c.review_status || c.review_status === 'approved';
+  const companyOf = (id) => S.users.find((x) => x.id === id)?.company || '';
   const withCount = (c) => ({ ...c, applicants: appsOf(c.id).length });
 
   class Fail extends Error { constructor(status, msg) { super(msg); this.status = status; } }
   const fail = (s, m) => { throw new Fail(s, m); };
   const needLogin = () => me() || fail(401, '로그인이 필요합니다.');
   const needAdmin = () => (me()?.role === 'admin' ? me() : fail(403, '관리자만 볼 수 있습니다.'));
+  const needOwner = () => { const u = needLogin(); return u.role === 'owner' ? u : fail(403, '업주 회원 전용 메뉴입니다.'); };
 
   async function hash(pw) {
     const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('sseobom:' + pw));
@@ -81,6 +84,20 @@
     const t = today();
 
     if (p === '/api/me' && method === 'GET') return { user: pub(me()) };
+    if (p === '/api/signup' && method === 'POST' && body.role === 'owner') {
+      const email = str(body.email, 120).toLowerCase(), pw = String(body.password || ''), name = str(body.name, 30);
+      const company = str(body.company, 40), phone = str(body.phone, 20);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail(400, '이메일 형식을 확인해 주세요.');
+      if (pw.length < 8) fail(400, '비밀번호는 8자 이상으로 해 주세요.');
+      if (!company) fail(400, '상호명(가게 이름)을 입력해 주세요.');
+      if (!name) fail(400, '담당자 이름을 입력해 주세요.');
+      if (!phone) fail(400, '연락처를 입력해 주세요. 검수 결과를 알려 드려요.');
+      if (!body.agree_terms || !body.agree_privacy) fail(400, '필수 약관에 동의해 주세요.');
+      if (S.users.some((x) => x.email === email)) fail(409, '이미 가입된 이메일입니다.');
+      const user = { id: S.seq.u++, email, pw: await hash(pw), name, company, phone, address: '', blog_url: '', insta_url: '', youtube_url: '', role: 'owner' };
+      S.users.push(user); S.me = user.id; save();
+      return { ok: true };
+    }
     if (p === '/api/signup' && method === 'POST') {
       const email = str(body.email, 120).toLowerCase(), pw = String(body.password || ''), name = str(body.name, 30);
       const urls = ['blog_url', 'insta_url', 'youtube_url'].map((k) => str(body[k], 300));
@@ -107,19 +124,28 @@
       const name = str(body.name, 30); if (!name) fail(400, '이름(닉네임)을 입력해 주세요.');
       const urls = ['blog_url', 'insta_url', 'youtube_url'].map((k) => str(body[k], 300));
       if (urls.some((x) => x && !isUrl(x))) fail(400, 'SNS 주소는 https:// 로 시작해야 합니다.');
+      if (user.role === 'owner') {
+        const company = str(body.company, 40); if (!company) fail(400, '상호명(가게 이름)을 입력해 주세요.');
+        Object.assign(user, { name, company, phone: str(body.phone, 20) }); save(); return { ok: true };
+      }
       Object.assign(user, { name, phone: str(body.phone, 20), address: str(body.address, 200), blog_url: urls[0], insta_url: urls[1], youtube_url: urls[2] });
       save(); return { ok: true };
     }
     if (p === '/api/me' && method === 'DELETE') {
       const user = needLogin(); if (user.role === 'admin') fail(400, '관리자 계정은 탈퇴할 수 없습니다.');
       if (user.pw !== await hash(String(body.password || ''))) fail(401, '비밀번호가 맞지 않습니다.');
+      if (user.role === 'owner') {
+        const gone = S.campaigns.filter((c) => c.owner_id === user.id && !isLive(c)).map((c) => c.id);
+        S.campaigns = S.campaigns.filter((c) => !gone.includes(c.id)); S.apps = S.apps.filter((a) => !gone.includes(a.campaign_id));
+        S.campaigns.forEach((c) => { if (c.owner_id === user.id) c.owner_id = null; });
+      }
       S.apps = S.apps.filter((a) => a.user_id !== user.id); S.users = S.users.filter((x) => x.id !== user.id); S.me = null; save();
       return { ok: true };
     }
 
     // 캠페인 목록
     if (p === '/api/campaigns' && method === 'GET') {
-      let list = S.campaigns.filter((c) => !c.hidden);
+      let list = S.campaigns.filter((c) => !c.hidden && isLive(c));
       const eq = (k, f) => { const v = q.get(k); if (v) list = list.filter((c) => c[f] === v); };
       eq('category', 'category'); eq('type', 'type'); eq('channel', 'channel'); eq('country', 'country');
       if (q.get('region')) list = list.filter((c) => (c.region || '').startsWith(q.get('region')));
@@ -134,16 +160,18 @@
     }
     if (seg[1] === 'campaigns' && seg.length === 3 && method === 'GET') {
       const c = S.campaigns.find((x) => x.id === Number(seg[2]));
-      if (!c || (c.hidden && me()?.role !== 'admin')) fail(404, '종료되었거나 없는 캠페인입니다.');
+      const mineC = !!(c && me() && c.owner_id === me().id);
+      if (!c || ((c.hidden || !isLive(c)) && me()?.role !== 'admin' && !mineC)) fail(404, '종료되었거나 없는 캠페인입니다.');
       const m = me() ? S.apps.find((a) => a.campaign_id === c.id && a.user_id === me().id) || null : null;
       const selected = appsOf(c.id).filter((a) => ['selected', 'reviewed'].includes(a.status))
         .map((a) => { const n = S.users.find((x) => x.id === a.user_id)?.name || '회원'; return n.length > 1 ? n[0] + '*'.repeat(n.length - 1) : n; });
-      return { campaign: withCount(c), mine: m, selected: c.announce_date <= t ? selected : null, today: t };
+      return { campaign: { review_status: 'approved', ...withCount(c) }, mine: m, selected: c.announce_date <= t ? selected : null, today: t, owner_view: mineC };
     }
     if (seg[1] === 'campaigns' && seg[3] === 'apply' && method === 'POST') {
       const user = needLogin();
       const c = S.campaigns.find((x) => x.id === Number(seg[2]));
-      if (!c || c.hidden) fail(404, '종료되었거나 없는 캠페인입니다.');
+      if (!c || c.hidden || !isLive(c)) fail(404, '종료되었거나 없는 캠페인입니다.');
+      if (user.role === 'owner') fail(400, '업주 계정으로는 신청할 수 없습니다. 체험단 회원으로 따로 가입해 주세요.');
       if (user.role === 'admin') fail(400, '관리자 계정으로는 신청할 수 없습니다. 위쪽 띠에서 관리자 보기를 끄고 회원으로 신청해 보세요.');
       if (c.apply_end < t) fail(400, '모집이 마감된 캠페인입니다.');
       const sns_url = str(body.sns_url, 300);
@@ -192,21 +220,72 @@
       a.review_url = url; a.status = 'reviewed'; save(); return { ok: true };
     }
 
+    // 사진 올리기 (업주·관리자)
+    if (p === '/api/admin/upload') {
+      if (!['admin', 'owner'].includes(me()?.role)) fail(403, '업주·관리자만 사진을 올릴 수 있습니다.');
+      const file = body instanceof FormData ? body.get('image') || [...body.values()].find((v) => v instanceof File) : null;
+      if (!file) fail(400, '이미지 파일을 골라 주세요.');
+      if (file.size > 1.5 * 1024 * 1024) fail(400, '데모에서는 1.5MB 이하 사진만 올릴 수 있어요.');
+      const url = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(file); });
+      return { url };
+    }
+
+    // 업주 센터 (데모라서 등록하면 바로 게시)
+    const counts = (c) => ({ ...withCount(c), review_status: c.review_status || 'approved', reject_reason: c.reject_reason || '',
+      selected: appsOf(c.id).filter((a) => ['selected', 'reviewed'].includes(a.status)).length,
+      reviewed: appsOf(c.id).filter((a) => a.status === 'reviewed').length });
+    const applicantsOf = (c, full) => appsOf(c.id).map((a) => {
+      const usr = S.users.find((x) => x.id === a.user_id) || {};
+      const picked = full || ['selected', 'reviewed'].includes(a.status);
+      return { ...a, name: usr.name, email: full ? usr.email : '', phone: picked ? usr.phone : '', address: picked ? usr.address : '',
+        eng_name: picked ? a.eng_name : '', done_reviews: S.apps.filter((x) => x.user_id === a.user_id && x.status === 'reviewed').length };
+    });
+    if (seg[1] === 'owner') {
+      const user = needOwner();
+      const own = (id) => S.campaigns.find((x) => x.id === Number(id) && x.owner_id === user.id) || fail(404, '내 캠페인이 아닙니다.');
+      if (p === '/api/owner/campaigns' && method === 'GET') return { campaigns: S.campaigns.filter((c) => c.owner_id === user.id).sort((a, b) => b.id - a.id).map(counts), today: t };
+      if (p === '/api/owner/campaigns' && method === 'POST') {
+        const c = readCampaign({ ...body, hidden: false }); const id = S.seq.c++;
+        S.campaigns.push({ id, ...c, owner_id: user.id, review_status: 'approved', reject_reason: '', created_at: new Date().toISOString().slice(0, 19).replace('T', ' ') });
+        save(); return { ok: true, id, notice: '데모라서 바로 게시됐어요. 실제로는 운영팀 검수 후 게시돼요' };
+      }
+      if (seg[2] === 'campaigns' && seg.length === 4) {
+        const c = own(seg[3]);
+        if (isLive(c)) fail(400, method === 'DELETE' ? '게시 중인 캠페인은 운영팀에 종료 요청해 주세요.' : '게시 중인 캠페인은 직접 수정할 수 없습니다. 운영팀에 수정 요청해 주세요.');
+        if (method === 'PUT') { const n = readCampaign({ ...body, hidden: false }); FIELDS.forEach((f) => { c[f] = n[f]; }); c.review_status = 'pending'; c.reject_reason = ''; save(); return { ok: true }; }
+        if (method === 'DELETE') { S.campaigns = S.campaigns.filter((x) => x !== c); S.apps = S.apps.filter((a) => a.campaign_id !== c.id); save(); return { ok: true }; }
+      }
+      if (seg[2] === 'campaigns' && seg[4] === 'applications') { const c = own(seg[3]); return { campaign: counts(c), applications: applicantsOf(c, false) }; }
+      if (seg[2] === 'applications' && method === 'PUT') {
+        const a = S.apps.find((x) => x.id === Number(seg[3]) && S.campaigns.some((c) => c.id === x.campaign_id && c.owner_id === user.id)) || fail(404, '신청 내역이 없습니다.');
+        if (!['applied', 'selected', 'rejected'].includes(body.status)) fail(400, '상태 값이 올바르지 않습니다.');
+        a.status = body.status; save(); return { ok: true };
+      }
+    }
+
     // 관리자
     if (seg[1] === 'admin') {
       needAdmin();
       if (p === '/api/admin/stats') return {
-        users: S.users.length, open: S.campaigns.filter((c) => c.apply_end >= t && !c.hidden).length, applications: S.apps.length,
+        users: S.users.filter((u) => u.role === 'user').length, owners: S.users.filter((u) => u.role === 'owner').length,
+        pendingCampaigns: S.campaigns.filter((c) => c.review_status === 'pending').length,
+        open: S.campaigns.filter((c) => c.apply_end >= t && !c.hidden && isLive(c)).length, applications: S.apps.length,
         pendingReviews: S.apps.filter((a) => a.status === 'selected').length, reviews: S.apps.filter((a) => a.status === 'reviewed').length
       };
       if (p === '/api/admin/campaigns' && method === 'GET') {
-        return { campaigns: [...S.campaigns].sort((a, b) => b.id - a.id).map((c) => ({ ...withCount(c),
-          selected: appsOf(c.id).filter((a) => ['selected', 'reviewed'].includes(a.status)).length,
-          reviewed: appsOf(c.id).filter((a) => a.status === 'reviewed').length })), today: t };
+        return { campaigns: [...S.campaigns].sort((a, b) => (b.review_status === 'pending') - (a.review_status === 'pending') || b.id - a.id)
+          .map((c) => ({ ...counts(c), owner_company: companyOf(c.owner_id), owner_phone: S.users.find((x) => x.id === c.owner_id)?.phone || '' })), today: t };
       }
       if (p === '/api/admin/campaigns' && method === 'POST') {
         const c = readCampaign(body); const id = S.seq.c++;
-        S.campaigns.push({ id, ...c, created_at: new Date().toISOString().slice(0, 19).replace('T', ' ') }); save(); return { ok: true, id };
+        S.campaigns.push({ id, ...c, review_status: 'approved', created_at: new Date().toISOString().slice(0, 19).replace('T', ' ') }); save(); return { ok: true, id };
+      }
+      if (seg[2] === 'campaigns' && seg[4] === 'review' && method === 'PUT') {
+        const c = S.campaigns.find((x) => x.id === Number(seg[3])) || fail(404, '종료되었거나 없는 캠페인입니다.');
+        if (!['approved', 'rejected', 'pending'].includes(body.status)) fail(400, '검수 상태 값이 올바르지 않습니다.');
+        const reason = body.status === 'rejected' ? str(body.reason, 300) : '';
+        if (body.status === 'rejected' && !reason) fail(400, '반려 사유를 적어 주세요. 업주에게 그대로 보여집니다.');
+        c.review_status = body.status; c.reject_reason = reason; save(); return { ok: true };
       }
       if (seg[2] === 'campaigns' && seg.length === 4) {
         const c = S.campaigns.find((x) => x.id === Number(seg[3])) || fail(404, '종료되었거나 없는 캠페인입니다.');
@@ -215,24 +294,12 @@
       }
       if (seg[2] === 'campaigns' && seg[4] === 'applications') {
         const c = S.campaigns.find((x) => x.id === Number(seg[3])) || fail(404, '종료되었거나 없는 캠페인입니다.');
-        const rows = appsOf(c.id).map((a) => {
-          const usr = S.users.find((x) => x.id === a.user_id) || {};
-          return { ...a, name: usr.name, email: usr.email, phone: usr.phone, address: usr.address, blog_url: usr.blog_url, insta_url: usr.insta_url,
-            youtube_url: usr.youtube_url, done_reviews: S.apps.filter((x) => x.user_id === a.user_id && x.status === 'reviewed').length };
-        });
-        return { campaign: withCount(c), applications: rows };
+        return { campaign: counts(c), applications: applicantsOf(c, true) };
       }
       if (seg[2] === 'applications' && method === 'PUT') {
         const a = S.apps.find((x) => x.id === Number(seg[3])) || fail(404, '신청 내역이 없습니다.');
         if (!['applied', 'selected', 'rejected', 'reviewed'].includes(body.status)) fail(400, '상태 값이 올바르지 않습니다.');
         a.status = body.status; save(); return { ok: true };
-      }
-      if (p === '/api/admin/upload') {
-        const file = body instanceof FormData ? body.get('file') || [...body.values()].find((v) => v instanceof File) : null;
-        if (!file) fail(400, '이미지 파일을 골라 주세요.');
-        if (file.size > 1.5 * 1024 * 1024) fail(400, '미리보기에서는 1.5MB 이하 사진만 올릴 수 있어요.');
-        const url = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(file); });
-        return { url };
       }
     }
     fail(404, '미리보기에서는 지원하지 않는 기능입니다.');
@@ -258,13 +325,29 @@
   };
 
   // 위쪽 미리보기 띠
+  // 관리자 화면 버튼은 비밀 링크(?admin=코드)로 한 번 연 브라우저에서만 보임.
+  // 데모는 가짜 데이터·각자 브라우저 저장이라 실제 보안 장치는 아니고, 업주에게 관리자 버튼을 안 보이게 하는 용도.
+  const ADMIN_FLAG = 'ancheja_demo_admin';
+  const ADMIN_HASH = '549fc3c314ae24d5e8d4b3d8092e703968579e77563e9dc48b0ccce2e7789969';
+  async function checkAdminLink() {
+    const u = new URL(location.href); const code = u.searchParams.get('admin');
+    if (code === null) return;
+    const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ancheja-admin:' + code)))].map((x) => x.toString(16).padStart(2, '0')).join('');
+    if (code === 'off') localStorage.removeItem(ADMIN_FLAG); else if (h === ADMIN_HASH) localStorage.setItem(ADMIN_FLAG, '1');
+    u.searchParams.delete('admin'); history.replaceState(null, '', u.pathname + u.search + u.hash);
+    document.querySelector('.pv-bar')?.remove(); bar();
+  }
+  if (S.me === -1 && !localStorage.getItem(ADMIN_FLAG)) { S.me = null; save(); }
+
   function bar() {
     const el = document.createElement('div');
     el.className = 'pv-bar';
     const admin = S.me === -1;
-    el.innerHTML = `<span><b>미리보기</b> 가입·신청은 이 브라우저에만 저장돼요</span>
-      <button type="button">${admin ? '회원 화면으로' : '관리자 화면 보기'}</button>`;
-    el.querySelector('button').onclick = () => {
+    const canAdmin = localStorage.getItem(ADMIN_FLAG) === '1';
+    el.innerHTML = `<span><b>데모 버전</b> 가입·신청·캠페인 등록은 이 브라우저에만 저장돼요</span>
+      ${canAdmin ? `<button type="button">${admin ? '회원 화면으로' : '관리자 화면 보기'}</button>` : ''}`;
+    const btn = el.querySelector('button');
+    if (btn) btn.onclick = () => {
       S = load(); S.me = admin ? null : -1; save();
       // 주소만 바꾸고(화면 전환 없이) 새로고침 → 로그인 화면이 잠깐 비치지 않게
       history.replaceState(null, '', location.pathname + (admin ? '#/' : '#/admin'));
@@ -277,5 +360,6 @@
     .pv-bar b{color:#FF4D1F;margin-right:6px}.pv-bar button{border:1px solid rgba(255,255,255,.35);background:none;color:#fff;font:inherit;font-size:12.5px;padding:3px 10px;border-radius:999px;cursor:pointer}
     .pv-bar button:hover{background:rgba(255,255,255,.12)}@media(max-width:768px){.pv-bar{font-size:12px;gap:8px}}`;
   document.head.appendChild(css);
-  if (document.body) bar(); else document.addEventListener('DOMContentLoaded', bar);
+  const start = () => { bar(); checkAdminLink(); };
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();

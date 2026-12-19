@@ -165,10 +165,10 @@ function renderUser() {
   const lc = likes.get().length;
   const searchBtn = '<button class="m-search" id="m-search" aria-label="검색"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>';
   if (!state.user) {
-    el.innerHTML = `${searchBtn}<a href="#/my?tab=like" class="txt heart-count">찜${lc ? `<em>${lc}</em>` : ''}</a><a href="#/login">로그인</a><a href="#/signup" class="join">회원가입</a>`;
+    el.innerHTML = `${searchBtn}<a href="#/owner" class="txt owner-lk">업주 센터</a><a href="#/my?tab=like" class="txt heart-count">찜${lc ? `<em>${lc}</em>` : ''}</a><a href="#/login">로그인</a><a href="#/signup" class="join">회원가입</a>`;
   } else {
     el.innerHTML = `${searchBtn}<a href="#/my?tab=like" class="txt heart-count">찜${lc ? `<em>${lc}</em>` : ''}</a>
-      ${state.user.role === 'admin' ? '<a href="#/admin">관리자</a>' : '<a href="#/my">내 체험</a>'}
+      ${state.user.role === 'admin' ? '<a href="#/admin">관리자</a>' : state.user.role === 'owner' ? '<a href="#/owner">업주 센터</a>' : '<a href="#/my">내 체험</a>'}
       <button id="logout" class="txt">로그아웃</button>`;
     $('#logout').onclick = async () => {
       await api('/api/logout', { method: 'POST' });
@@ -284,6 +284,12 @@ async function viewHome() {
       <section class="sec">
         <div class="sec-hd"><div><h2>새로 올라온 체험</h2></div><a class="more" href="#/list">전체보기 ›</a></div>
         <div class="grid" id="grid-new">${skeleton(8)}</div>
+      </section>
+      <section class="own-band">
+        <div><span class="lb">사장님이신가요?</span>
+          <h2>우리 가게도 체험단 모집하기</h2>
+          <p>캠페인을 직접 올리고, 신청한 블로거·인스타그래머를 보고 직접 골라요. 일본 업체도 한국 손님을 모을 수 있어요.</p></div>
+        <div class="own-band-acts"><a class="btn btn-dark btn-lg" href="${state.user?.role === 'owner' ? '#/owner' : '#/signup?type=owner'}">${state.user?.role === 'owner' ? '업주 센터로' : '업주로 시작하기'}</a></div>
       </section>
       <section class="sec">
         <div class="sec-hd"><div><h2>집에서 받아보는 배송형</h2><p>방문 없이 택배로 받고, 써보고 리뷰</p></div><a class="more" href="#/list?type=배송형">더보기 ›</a></div>
@@ -438,7 +444,7 @@ async function viewDetail(id) {
     $app.innerHTML = `<div class="wrap"><div class="empty"><b>${esc(e.message)}</b><a class="btn" href="#/">홈으로</a></div></div>`;
     return;
   }
-  const { campaign: c, mine, selected, today } = data;
+  const { campaign: c, mine, selected, today, owner_view: ownerView } = data;
   const n = left(c.apply_end, today);
   const open = n >= 0;
   const ratio = c.recruit_count ? c.applicants / c.recruit_count : 0;
@@ -456,7 +462,10 @@ async function viewDetail(id) {
   else if (today > c.apply_end) step = 1;
 
   let action;
+  const live = c.review_status === 'approved';
   if (isAdmin) action = `<a class="btn btn-dark btn-lg btn-block" href="#/admin/c/${c.id}">신청자 관리</a>`;
+  else if (ownerView) action = live ? `<a class="btn btn-dark btn-lg btn-block" href="#/owner/c/${c.id}">신청자 관리</a>` : `<a class="btn btn-lg btn-block" href="#/owner/edit/${c.id}">내용 고치기</a>`;
+  else if (state.user?.role === 'owner') action = `<button class="btn btn-lg btn-block" disabled>업주 계정은 신청할 수 없어요</button>`;
   else if (mine) action = `<a class="btn btn-lg btn-block" href="#/my">내 체험에서 확인</a>`;
   else if (open) action = `<button class="btn btn-pt btn-lg btn-block" data-apply>체험 신청하기</button>`;
   else action = `<button class="btn btn-lg btn-block" disabled>모집이 마감되었습니다</button>`;
@@ -468,6 +477,9 @@ async function viewDetail(id) {
   }[mine.status] : '';
 
   $app.innerHTML = `<div class="wrap">
+    ${!live ? `<div class="rs-banner ${esc(c.review_status)}">${c.review_status === 'rejected'
+      ? `<b>반려된 캠페인</b> ${esc(c.reject_reason)} · 업주님과 관리자만 볼 수 있어요`
+      : '<b>검수 대기 중</b> 운영팀 승인 후 사이트에 공개돼요. 지금은 업주님과 관리자만 볼 수 있어요.'}</div>` : ''}
     <div class="dt-top">
       <div class="gal">
         <div class="gal-main" id="gal-main">${imgs.length ? `<img src="${esc(imgs[0])}" alt="${esc(c.title)}">` : `<div class="thumb" style="height:100%"><div class="noimg">${esc(c.brand)}</div></div>`}</div>
@@ -607,6 +619,8 @@ async function viewDetail(id) {
   const dday = open ? (n === 0 ? '오늘 마감' : `D-${n}`) : '마감';
   let btn;
   if (isAdmin) btn = `<a class="btn btn-dark" href="#/admin/c/${c.id}">신청자 관리</a>`;
+  else if (ownerView) btn = live ? `<a class="btn btn-dark" href="#/owner/c/${c.id}">신청자 관리</a>` : `<a class="btn" href="#/owner">업주 센터</a>`;
+  else if (state.user?.role === 'owner') btn = '<button class="btn" disabled>업주 계정</button>';
   else if (mine) btn = `<a class="btn" href="#/my">${ST[mine.status]} · 내 체험</a>`;
   else if (open) btn = '<button class="btn btn-pt" data-apply>신청하기</button>';
   else btn = '<button class="btn" disabled>모집 마감</button>';
@@ -697,6 +711,7 @@ function viewLogin() {
     <div class="err"></div>
     <button class="btn btn-dark btn-lg btn-block">로그인</button>
     <div class="alt">아직 회원이 아니신가요? <a href="#/signup${location.hash.includes('next=') ? '?next=' + encodeURIComponent(nextHash()) : ''}">회원가입</a></div>
+    <div class="alt">가게를 체험단으로 알리고 싶으신가요? <a href="#/signup?type=owner${nextHash().startsWith('#/owner') ? '&next=' + encodeURIComponent(nextHash()) : ''}">업주 회원가입</a></div>
   </form></div>`;
   $('#f').onsubmit = async (e) => {
     e.preventDefault();
@@ -704,7 +719,8 @@ function viewLogin() {
       await api('/api/login', { method: 'POST', body: Object.fromEntries(new FormData(e.target)) });
       await loadMe();
       toast(`${state.user.name}님 환영합니다`);
-      go(state.user.role === 'admin' && nextHash() === '#/' ? '#/admin' : nextHash());
+      const home = { admin: '#/admin', owner: '#/owner' }[state.user.role];
+      go(home && nextHash() === '#/' ? home : nextHash());
     } catch (err) {
       $('.err', e.target).textContent = err.message;
       const f = $('.fd', e.target); f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake');
@@ -713,15 +729,24 @@ function viewLogin() {
 }
 
 function viewSignup() {
+  const owner = hashParams().get('type') === 'owner';
+  const nx = hashParams().get('next');
+  const sw = (t) => `#/signup${t ? '?type=owner' : ''}${nx ? `${t ? '&' : '?'}next=${encodeURIComponent(nx)}` : ''}`;
   $app.innerHTML = `<div class="wrap"><form class="auth" id="f">
-    <h1>회원가입</h1>
+    <h1>${owner ? '업주 회원가입' : '회원가입'}</h1>
+    <div class="seg" role="tablist"><a href="${sw(false)}" class="${owner ? '' : 'on'}" role="tab" aria-selected="${!owner}">체험단 회원</a><a href="${sw(true)}" class="${owner ? 'on' : ''}" role="tab" aria-selected="${owner}">업주(광고주)</a></div>
+    <p class="seg-sub">${owner ? '우리 가게·제품을 체험단으로 알리고 싶은 사장님' : '블로그·인스타·유튜브로 체험하고 리뷰를 남길 분'}</p>
+    <input type="hidden" name="role" value="${owner ? 'owner' : 'user'}">
     <div class="fd"><label>이메일</label><input name="email" type="email" required autocomplete="email"></div>
     <div class="fd"><label>비밀번호<small>8자 이상</small></label><input name="password" type="password" minlength="8" required autocomplete="new-password"></div>
-    <div class="fd"><label>이름(닉네임)</label><input name="name" required maxlength="30"></div>
+    ${owner ? `<div class="fd"><label>상호명<small>가게·브랜드 이름</small></label><input name="company" required maxlength="40" placeholder="예) 성수 브런치하우스"></div>
+    <div class="fd"><label>담당자 이름</label><input name="name" required maxlength="30"></div>
+    <div class="fd"><label>연락처<small>검수 결과 안내용</small></label><input name="phone" type="tel" required placeholder="010-0000-0000"></div>`
+    : `<div class="fd"><label>이름(닉네임)</label><input name="name" required maxlength="30"></div>
     <div class="fd"><label>휴대폰 번호<small>선정 안내용</small></label><input name="phone" type="tel" placeholder="010-0000-0000"></div>
     <div class="fd"><label>블로그</label><input name="blog_url" type="url" placeholder="https://blog.naver.com/아이디"></div>
     <div class="fd"><label>인스타그램</label><input name="insta_url" type="url" placeholder="https://instagram.com/아이디"></div>
-    <div class="fd"><label>유튜브</label><input name="youtube_url" type="url" placeholder="https://youtube.com/@채널"><div class="hint">SNS는 하나 이상 입력해 주세요. 나중에 내 정보에서 바꿀 수 있습니다.</div></div>
+    <div class="fd"><label>유튜브</label><input name="youtube_url" type="url" placeholder="https://youtube.com/@채널"><div class="hint">SNS는 하나 이상 입력해 주세요. 나중에 내 정보에서 바꿀 수 있습니다.</div></div>`}
     <div class="agree">
       <label class="all"><input type="checkbox" id="ag-all"> 전체 동의</label>
       <label><input type="checkbox" name="agree_terms" class="ag"> [필수] 이용약관 동의 <a href="#" data-doc="terms">보기</a></label>
@@ -749,7 +774,7 @@ function viewSignup() {
       await api('/api/signup', { method: 'POST', body: fd });
       await loadMe();
       toast('가입이 완료되었습니다');
-      go(nextHash());
+      go(owner && nextHash() === '#/' ? '#/owner' : nextHash());
     } catch (err) { $('.err', e.target).textContent = err.message; }
   };
 }
@@ -760,13 +785,14 @@ async function viewMy() {
   if (tab !== 'like' && !state.user) { go('#/login?next=' + encodeURIComponent('#/my')); return; }
   let apps = [];
   let today = '';
-  if (state.user && state.user.role !== 'admin') ({ applications: apps, today } = await api('/api/my/applications'));
+  const isMember = state.user?.role === 'user';
+  if (isMember) ({ applications: apps, today } = await api('/api/my/applications'));
   const count = (s) => apps.filter((a) => (s === 'all' ? true : a.status === s)).length;
-  const TABS = state.user && state.user.role !== 'admin'
+  const TABS = isMember
     ? [['all', '전체', count('all')], ['applied', '신청중', count('applied')], ['selected', '선정', count('selected')], ['reviewed', '리뷰완료', count('reviewed')], ['rejected', '미선정', count('rejected')], ['like', '찜', likes.get().length], ['profile', '내 정보']]
-    : [['like', '찜', likes.get().length]];
+    : [['like', '찜', likes.get().length], ...(state.user?.role === 'owner' ? [['profile', '내 정보']] : [])];
   $app.innerHTML = `<div class="wrap">
-    <div class="pg-hd"><div><h1>${state.user ? '내 체험' : '찜한 캠페인'}</h1>${state.user ? `<p>${esc(state.user.name)}님</p>` : '<p>찜 목록은 이 기기에 저장됩니다</p>'}</div></div>
+    <div class="pg-hd"><div><h1>${isMember ? '내 체험' : state.user?.role === 'owner' ? '내 정보' : '찜한 캠페인'}</h1>${state.user ? `<p>${esc(state.user.name)}님</p>` : '<p>찜 목록은 이 기기에 저장됩니다</p>'}</div></div>
     <div class="tabs" id="my-tabs">${TABS.map(([k, l, n]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${l}${n !== undefined ? `<em>${n}</em>` : ''}</button>`).join('')}<span class="gnb-bar"></span></div>
     <div id="my-body"></div></div>`;
   $$('[data-tab]').forEach((b) => b.onclick = () => go(`#/my?tab=${b.dataset.tab}`));
@@ -821,12 +847,15 @@ function myProfile(body) {
   const u = state.user;
   body.innerHTML = `<form class="panel" id="pf" style="max-width:600px">
     <div class="fd"><label>이메일</label><input value="${esc(u.email)}" disabled></div>
-    <div class="fd"><label>이름(닉네임)</label><input name="name" value="${esc(u.name)}" required></div>
+    ${u.role === 'owner' ? `<div class="fd"><label>상호명</label><input name="company" value="${esc(u.company)}" required></div>
+    <div class="fd"><label>담당자 이름</label><input name="name" value="${esc(u.name)}" required></div>
+    <div class="fd"><label>연락처</label><input name="phone" value="${esc(u.phone)}"></div>`
+    : `<div class="fd"><label>이름(닉네임)</label><input name="name" value="${esc(u.name)}" required></div>
     <div class="fd"><label>휴대폰 번호</label><input name="phone" value="${esc(u.phone)}"></div>
     <div class="fd"><label>배송 주소<small>배송형 체험 수령지</small></label><input name="address" value="${esc(u.address)}"></div>
     <div class="fd"><label>블로그</label><input name="blog_url" type="url" value="${esc(u.blog_url)}"></div>
     <div class="fd"><label>인스타그램</label><input name="insta_url" type="url" value="${esc(u.insta_url)}"></div>
-    <div class="fd"><label>유튜브</label><input name="youtube_url" type="url" value="${esc(u.youtube_url)}"></div>
+    <div class="fd"><label>유튜브</label><input name="youtube_url" type="url" value="${esc(u.youtube_url)}"></div>`}
     <div class="err"></div>
     <div class="acts-row"><button class="btn btn-dark">저장</button><button type="button" class="btn danger" id="bye" style="margin-left:auto">회원 탈퇴</button></div></form>`;
   $('#pf').onsubmit = async (e) => {
@@ -848,27 +877,26 @@ function myProfile(body) {
   });
 }
 
-// ───────── 관리자 ─────────
-function guardAdmin() {
+// ───────── 관리자 · 업주 센터 (같은 화면 틀, 권한만 다름) ─────────
+const MODES = {
+  admin: { base: '#/admin', api: '/api/admin', title: '관리자', sub: '캠페인 검수·등록과 신청자 선정' },
+  owner: { base: '#/owner', api: '/api/owner', title: '업주 센터', sub: '우리 가게 체험단 모집과 선정' }
+};
+const RS = { pending: '검수 대기', approved: '게시 중', rejected: '반려' };
+const rsTag = (s) => `<span class="st rs-${esc(s)}">${RS[s] || esc(s)}</span>`;
+
+function guardMode(mode) {
   if (!state.user) { go('#/login?next=' + encodeURIComponent(location.hash)); return true; }
-  if (state.user.role !== 'admin') { toast('관리자 전용 메뉴입니다'); go('#/'); return true; }
+  if (state.user.role !== mode) {
+    if (mode === 'owner') toast('업주 회원으로 가입하면 이용할 수 있어요. 체험단 회원과는 따로 가입해 주세요.');
+    else toast('관리자 전용 메뉴입니다');
+    go('#/');
+    return true;
+  }
   return false;
 }
-async function viewAdmin() {
-  if (guardAdmin()) return;
-  const [s, { campaigns, today }] = await Promise.all([api('/api/admin/stats'), api('/api/admin/campaigns')]);
-  $app.innerHTML = `<div class="wrap">
-    <div class="pg-hd"><div><h1>관리자</h1><p>캠페인 등록과 신청자 선정</p></div><a href="#/admin/new" class="btn btn-pt">캠페인 등록</a></div>
-    <div class="stats">${[['가입 회원', s.users], ['모집중 캠페인', s.open], ['누적 신청', s.applications], ['리뷰 대기', s.pendingReviews], ['리뷰 완료', s.reviews]]
-      .map(([k, v]) => `<div class="stat"><span>${k}</span><b data-count="${v}">0</b></div>`).join('')}</div>
-    <div class="tbl"><table><thead><tr><th>캠페인</th><th>유형</th><th>모집 마감</th><th>신청</th><th>선정</th><th>리뷰</th><th></th></tr></thead>
-    <tbody>${campaigns.map((c) => `<tr>
-      <td><a href="#/admin/c/${c.id}"><b>${esc(c.title)}</b></a><div class="m">${c.country === '일본' ? '<b style="color:#D7263D">일본</b> · ' : ''}${esc(c.brand)} · ${esc(c.category)}${c.hidden ? ' · <b>숨김</b>' : ''}</div></td>
-      <td>${esc(c.type)}<div class="m">${esc(c.channel)}</div></td>
-      <td>${md(c.apply_end)}<div class="m">${c.apply_end < today ? '마감' : left(c.apply_end, today) === 0 ? '오늘 마감' : 'D-' + left(c.apply_end, today)}</div></td>
-      <td><b>${c.applicants}</b></td><td>${c.selected} / ${c.recruit_count}</td><td>${c.reviewed}</td>
-      <td><div class="acts-row"><a class="btn btn-sm btn-dark" href="#/admin/c/${c.id}">신청자</a><a class="btn btn-sm" href="#/admin/edit/${c.id}">수정</a><a class="btn btn-sm" href="#/c/${c.id}">보기</a></div></td></tr>`).join('')}</tbody></table></div></div>`;
-  $$('[data-count]').forEach((el) => {
+function countUp(root) {
+  $$('[data-count]', root).forEach((el) => {
     const to = Number(el.dataset.count);
     const t0 = performance.now();
     const step = (t) => { const k = Math.min(1, (t - t0) / 700); el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); };
@@ -876,38 +904,117 @@ async function viewAdmin() {
   });
 }
 
-async function viewAdminApplicants(id) {
-  if (guardAdmin()) return;
-  const { campaign: c, applications } = await api(`/api/admin/campaigns/${id}/applications`);
+async function viewDash(mode) {
+  if (guardMode(mode)) return;
+  const M = MODES[mode];
+  const isAdmin = mode === 'admin';
+  const { campaigns, today } = await api(`${M.api}/campaigns`);
+  let stats;
+  if (isAdmin) {
+    const s = await api('/api/admin/stats');
+    stats = [['가입 회원', s.users], ['업주', s.owners], ['검수 대기', s.pendingCampaigns], ['모집중 캠페인', s.open], ['누적 신청', s.applications]];
+  } else {
+    const sum = (k) => campaigns.reduce((a, c) => a + (c[k] || 0), 0);
+    stats = [['내 캠페인', campaigns.length], ['검수 대기', campaigns.filter((c) => c.review_status === 'pending').length],
+      ['게시 중', campaigns.filter((c) => c.review_status === 'approved' && c.apply_end >= today).length], ['누적 신청', sum('applicants')], ['리뷰 완료', sum('reviewed')]];
+  }
+  const empty = !isAdmin && !campaigns.length;
+  $app.innerHTML = `<div class="wrap">
+    <div class="pg-hd"><div><h1>${M.title}</h1><p>${!isAdmin && state.user.company ? `${esc(state.user.company)} · ` : ''}${M.sub}</p></div><a href="${M.base}/new" class="btn btn-pt">캠페인 등록</a></div>
+    <div class="stats">${stats.map(([k, v]) => `<div class="stat"><span>${k}</span><b data-count="${v}">0</b></div>`).join('')}</div>
+    ${empty ? `<div class="own-empty">
+        <h2>첫 체험단을 모집해 보세요</h2>
+        <ol class="own-steps">
+          <li><b>캠페인 등록</b><span>제공 내역, 일정, 사진을 올려요</span></li>
+          <li><b>운영팀 검수</b><span>보통 1영업일 안에 게시돼요</span></li>
+          <li><b>신청자 선정</b><span>블로그·인스타를 보고 직접 골라요</span></li>
+          <li><b>리뷰 확인</b><span>올라온 리뷰 주소를 여기서 봐요</span></li>
+        </ol>
+        <a href="${M.base}/new" class="btn btn-dark btn-lg">캠페인 등록하기</a></div>`
+    : `<div class="tbl"><table><thead><tr><th>캠페인</th><th>상태</th><th>유형</th><th>모집 마감</th><th>신청</th><th>선정</th><th>리뷰</th><th></th></tr></thead>
+    <tbody>${campaigns.map((c) => {
+      const live = c.review_status === 'approved';
+      const acts = [];
+      if (isAdmin && c.review_status === 'pending') acts.push(`<button class="btn btn-sm btn-pt" data-approve="${c.id}">승인</button>`, `<button class="btn btn-sm" data-reject="${c.id}">반려</button>`);
+      if (live || isAdmin) acts.push(`<a class="btn btn-sm btn-dark" href="${M.base}/c/${c.id}">신청자</a>`);
+      if (isAdmin || !live) acts.push(`<a class="btn btn-sm" href="${M.base}/edit/${c.id}">수정</a>`);
+      acts.push(`<a class="btn btn-sm" href="#/c/${c.id}">${live ? '보기' : '미리보기'}</a>`);
+      return `<tr>
+      <td><a href="${live || isAdmin ? `${M.base}/c/${c.id}` : `#/c/${c.id}`}"><b>${esc(c.title)}</b></a>
+        <div class="m">${c.country === '일본' ? '<b style="color:#D7263D">일본</b> · ' : ''}${esc(c.brand)} · ${esc(c.category)}${c.hidden ? ' · <b>숨김</b>' : ''}</div>
+        ${isAdmin && c.owner_company ? `<div class="m">업주 ${esc(c.owner_company)}${c.owner_phone ? ` · ${esc(c.owner_phone)}` : ''}</div>` : ''}
+        ${c.review_status === 'rejected' && c.reject_reason ? `<div class="m rs-why">반려 사유: ${esc(c.reject_reason)}</div>` : ''}</td>
+      <td>${rsTag(c.review_status)}</td>
+      <td>${esc(c.type)}<div class="m">${esc(c.channel)}</div></td>
+      <td>${md(c.apply_end)}<div class="m">${c.apply_end < today ? '마감' : left(c.apply_end, today) === 0 ? '오늘 마감' : 'D-' + left(c.apply_end, today)}</div></td>
+      <td><b>${c.applicants}</b></td><td>${c.selected} / ${c.recruit_count}</td><td>${c.reviewed}</td>
+      <td><div class="acts-row">${acts.join('')}</div></td></tr>`;
+    }).join('')}</tbody></table></div>`}
+  </div>`;
+  countUp($app);
+  $$('[data-approve]').forEach((b) => b.onclick = async () => {
+    try { await api(`/api/admin/campaigns/${b.dataset.approve}/review`, { method: 'PUT', body: { status: 'approved' } }); toast('승인했습니다. 지금부터 사이트에 보여요'); viewDash(mode); }
+    catch (err) { toast(err.message); }
+  });
+  $$('[data-reject]').forEach((b) => b.onclick = () => openModal(`<form id="rjf"><h2>검수 반려</h2><p class="sub">적은 사유가 업주 센터에 그대로 보여요.</p>
+    <div class="fd"><label>반려 사유</label><textarea name="reason" required maxlength="300" placeholder="예) 대표 사진에 다른 브랜드 로고가 보여요. 사진을 바꿔 다시 요청해 주세요."></textarea></div><div class="err"></div>
+    <div class="modal-acts"><button type="button" class="btn btn-lg" data-x>취소</button><button class="btn btn-lg btn-dark">반려하기</button></div></form>`, (m, close) => {
+    $('[data-x]', m).onclick = close;
+    $('#rjf', m).onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        await api(`/api/admin/campaigns/${b.dataset.reject}/review`, { method: 'PUT', body: { status: 'rejected', reason: new FormData(e.target).get('reason') } });
+        close(); toast('반려했습니다'); viewDash(mode);
+      } catch (err) { $('.err', m).textContent = err.message; }
+    };
+  }));
+}
+
+async function viewApplicants(id, mode) {
+  if (guardMode(mode)) return;
+  const M = MODES[mode];
+  const isAdmin = mode === 'admin';
+  const { campaign: c, applications } = await api(`${M.api}/campaigns/${id}/applications`);
   const sel = applications.filter((a) => a.status === 'selected' || a.status === 'reviewed').length;
   $app.innerHTML = `<div class="wrap">
     <div class="pg-hd"><div><h1>${esc(c.title)}</h1><p>신청 ${applications.length}명 · 선정 <b style="color:var(--pt)">${sel}</b>/${c.recruit_count}명 · 발표 ${mdLong(c.announce_date)}</p></div>
-    <div class="acts-row"><a class="btn" href="#/admin">목록</a><a class="btn" href="#/c/${c.id}">캠페인 보기</a><a class="btn btn-dark" href="#/admin/edit/${c.id}">수정</a></div></div>
+    <div class="acts-row"><a class="btn" href="${M.base}">목록</a><a class="btn" href="#/c/${c.id}">캠페인 보기</a>${isAdmin ? `<a class="btn btn-dark" href="${M.base}/edit/${c.id}">수정</a>` : ''}</div></div>
+    ${!isAdmin ? '<p class="own-note">연락처와 배송 주소는 선정한 분 것만 보여요. 블로그·인스타 주소를 눌러 보고 골라 주세요.</p>' : ''}
     <div class="tbl">${applications.length ? `<table><thead><tr><th>신청자</th><th>활동 채널</th><th>한마디</th><th>상태</th><th>리뷰</th><th>처리</th></tr></thead>
-      <tbody>${applications.map((a) => `<tr>
-        <td><b>${esc(a.name)}</b><div class="m">${esc(a.email)}${a.phone ? ` · ${esc(a.phone)}` : ''}</div>${c.type === '배송형' && a.address ? `<div class="m">${esc(a.address)}</div>` : ''}${a.trip_start ? `<div class="m"><b>방문 ${md(a.trip_start)}~${md(a.trip_end)} · ${a.party}명 · ${esc(a.eng_name)}</b></div>` : ''}<div class="m">리뷰 완료 ${a.done_reviews}건</div></td>
+      <tbody>${applications.map((a) => {
+        const contact = [a.email, a.phone].filter(Boolean).map(esc).join(' · ');
+        return `<tr>
+        <td><b>${esc(a.name)}</b>${contact ? `<div class="m">${contact}</div>` : ''}${c.type === '배송형' && a.address ? `<div class="m">${esc(a.address)}</div>` : ''}${a.trip_start ? `<div class="m"><b>방문 ${md(a.trip_start)}~${md(a.trip_end)} · ${a.party}명${a.eng_name ? ` · ${esc(a.eng_name)}` : ''}</b></div>` : ''}<div class="m">리뷰 완료 ${a.done_reviews}건</div></td>
         <td><a class="lk" href="${esc(safeUrl(a.sns_url))}" target="_blank" rel="noopener noreferrer">${esc(a.sns_url)}</a></td>
         <td style="max-width:260px"><span class="m">${esc(a.message) || '-'}</span></td>
         <td>${statusTag(a.status)}</td>
         <td>${a.review_url ? `<a class="lk" href="${esc(safeUrl(a.review_url))}" target="_blank" rel="noopener noreferrer">리뷰 보기</a>` : '<span class="m">-</span>'}</td>
         <td><div class="acts-row">
           ${a.status !== 'selected' && a.status !== 'reviewed' ? `<button class="btn btn-sm btn-pt" data-st="selected" data-id="${a.id}">선정</button>` : ''}
-          ${a.status !== 'rejected' ? `<button class="btn btn-sm" data-st="rejected" data-id="${a.id}">미선정</button>` : ''}
-          ${a.status !== 'applied' ? `<button class="btn btn-sm" data-st="applied" data-id="${a.id}">되돌리기</button>` : ''}</div></td></tr>`).join('')}</tbody></table>`
-      : '<div class="empty"><b>아직 신청자가 없습니다</b></div>'}</div></div>`;
+          ${a.status !== 'rejected' && a.status !== 'reviewed' ? `<button class="btn btn-sm" data-st="rejected" data-id="${a.id}">미선정</button>` : ''}
+          ${a.status !== 'applied' && (isAdmin || a.status !== 'reviewed') ? `<button class="btn btn-sm" data-st="applied" data-id="${a.id}">되돌리기</button>` : ''}</div></td></tr>`;
+      }).join('')}</tbody></table>`
+      : '<div class="empty"><b>아직 신청자가 없습니다</b>모집 마감 전까지 신청이 들어오면 여기에 보여요.</div>'}</div></div>`;
   $$('[data-st]').forEach((b) => b.onclick = async () => {
-    try { await api('/api/admin/applications/' + b.dataset.id, { method: 'PUT', body: { status: b.dataset.st } }); toast('변경되었습니다'); viewAdminApplicants(id); }
+    try { await api(`${M.api}/applications/${b.dataset.id}`, { method: 'PUT', body: { status: b.dataset.st } }); toast('변경되었습니다'); viewApplicants(id, mode); }
     catch (err) { toast(err.message); }
   });
 }
 
-async function viewAdminForm(id) {
-  if (guardAdmin()) return;
-  let c = { category: '맛집', type: '방문형', channel: '블로그', recruit_count: 5, notice: '' };
-  if (id) c = (await api(`/api/admin/campaigns/${id}/applications`)).campaign;
+async function viewCampaignForm(id, mode) {
+  if (guardMode(mode)) return;
+  const M = MODES[mode];
+  const isAdmin = mode === 'admin';
+  let c = { category: '맛집', type: '방문형', channel: '블로그', recruit_count: 5, notice: '', brand: isAdmin ? '' : state.user.company };
+  if (id) c = (await api(`${M.api}/campaigns/${id}/applications`)).campaign;
+  if (!isAdmin && id && c.review_status === 'approved') {
+    $app.innerHTML = `<div class="wrap"><div class="empty"><b>게시 중인 캠페인은 직접 수정할 수 없어요</b>바꿀 내용을 운영팀에 알려 주시면 확인 후 반영해 드려요.<br><a class="btn" href="${M.base}">업주 센터로</a></div></div>`;
+    return;
+  }
   const opt = (list, v) => list.map((x) => `<option ${x === v ? 'selected' : ''}>${x}</option>`).join('');
   $app.innerHTML = `<div class="wrap">
-    <div class="pg-hd"><div><h1>${id ? '캠페인 수정' : '캠페인 등록'}</h1></div><a class="btn" href="#/admin">목록</a></div>
+    <div class="pg-hd"><div><h1>${id ? '캠페인 수정' : '캠페인 등록'}</h1>${!isAdmin ? '<p>등록하면 운영팀이 내용을 확인한 뒤(보통 1영업일) 사이트에 올려요.</p>' : ''}</div><a class="btn" href="${M.base}">목록</a></div>
+    ${!isAdmin && c.review_status === 'rejected' && c.reject_reason ? `<div class="rs-banner rejected"><b>반려 사유</b> ${esc(c.reject_reason)}<br>고친 뒤 저장하면 다시 검수 요청돼요.</div>` : ''}
     <form class="panel" id="cf">
       <h3>기본 정보</h3>
       <div class="grid2">
@@ -943,9 +1050,9 @@ async function viewAdminForm(id) {
       <div class="fd"><label>대표 이미지<small>정사각형 권장 · 5MB 이하</small></label><div class="img-pick" id="pick-main"></div></div>
       <div class="fd"><label>상세 이미지<small>위에서부터 순서대로 길게 이어서 보여집니다 · 최대 20장</small></label><div class="img-pick" id="pick-detail"></div></div>
       <input type="hidden" name="image" value="${esc(c.image)}"><input type="hidden" name="detail_images" value="${esc(c.detail_images)}">
-      <label class="chk"><input type="checkbox" name="hidden" ${c.hidden ? 'checked' : ''}> 목록에서 숨기기</label>
+      ${isAdmin ? `<label class="chk"><input type="checkbox" name="hidden" ${c.hidden ? 'checked' : ''}> 목록에서 숨기기</label>` : ''}
       <div class="err"></div>
-      <div class="acts-row"><button class="btn btn-pt btn-lg">${id ? '저장' : '등록'}</button>${id ? '<button type="button" class="btn btn-lg danger" id="del" style="margin-left:auto">캠페인 삭제</button>' : ''}</div>
+      <div class="acts-row"><button class="btn btn-pt btn-lg">${isAdmin ? (id ? '저장' : '등록') : (id ? '저장하고 다시 검수 요청' : '검수 요청하기')}</button>${id ? '<button type="button" class="btn btn-lg danger" id="del" style="margin-left:auto">캠페인 삭제</button>' : ''}</div>
     </form></div>`;
   const form = $('#cf');
   const F = form.elements;
@@ -976,19 +1083,18 @@ async function viewAdminForm(id) {
   form.onsubmit = async (e) => {
     e.preventDefault();
     const body = Object.fromEntries(new FormData(form));
-    body.hidden = F.hidden.checked;
+    body.hidden = isAdmin ? F.hidden.checked : false;
     try {
-      const r = await api(id ? `/api/admin/campaigns/${id}` : '/api/admin/campaigns', { method: id ? 'PUT' : 'POST', body });
-      toast(id ? '저장되었습니다' : '캠페인이 등록되었습니다');
+      const r = await api(id ? `${M.api}/campaigns/${id}` : `${M.api}/campaigns`, { method: id ? 'PUT' : 'POST', body });
+      toast(r.notice || (id ? '저장되었습니다' : '캠페인이 등록되었습니다'));
       go(`#/c/${id || r.id}`);
     } catch (err) { $('.err', form).textContent = err.message; }
   };
   const del = $('#del');
   if (del) del.onclick = async () => {
     if (!confirm('이 캠페인과 신청 내역이 모두 삭제됩니다. 되돌릴 수 없습니다. 삭제할까요?')) return;
-    await api(`/api/admin/campaigns/${id}`, { method: 'DELETE' });
-    toast('삭제되었습니다');
-    go('#/admin');
+    try { await api(`${M.api}/campaigns/${id}`, { method: 'DELETE' }); toast('삭제되었습니다'); go(M.base); }
+    catch (err) { toast(err.message); }
   };
 }
 
@@ -1048,10 +1154,10 @@ async function route() {
     if (h === '#/login') return viewLogin();
     if (h === '#/signup') return viewSignup();
     if (h === '#/my') return await viewMy();
-    if (h === '#/admin') return await viewAdmin();
-    if (h === '#/admin/new') return await viewAdminForm(null);
-    if ((m = h.match(/^#\/admin\/edit\/(\d+)$/))) return await viewAdminForm(m[1]);
-    if ((m = h.match(/^#\/admin\/c\/(\d+)$/))) return await viewAdminApplicants(m[1]);
+    if ((m = h.match(/^#\/(admin|owner)$/))) return await viewDash(m[1]);
+    if ((m = h.match(/^#\/(admin|owner)\/new$/))) return await viewCampaignForm(null, m[1]);
+    if ((m = h.match(/^#\/(admin|owner)\/edit\/(\d+)$/))) return await viewCampaignForm(m[2], m[1]);
+    if ((m = h.match(/^#\/(admin|owner)\/c\/(\d+)$/))) return await viewApplicants(m[2], m[1]);
     if (['#/terms', '#/privacy', '#/guide'].includes(h)) return viewDoc(h.slice(2));
     $app.innerHTML = '<div class="wrap"><div class="empty"><b>페이지를 찾을 수 없습니다</b><a class="btn" href="#/">홈으로</a></div></div>';
   } catch (e) {
