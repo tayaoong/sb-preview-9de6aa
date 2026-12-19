@@ -44,13 +44,15 @@ const REGION_TREE = {
   제주: { '제주시': ['제주시'], '서귀포': ['서귀포'], '애월·한림': ['애월', '한림'], '성산·구좌': ['성산', '구좌'] },
 };
 // '서울' 또는 '서울 성수·건대' → 서버로 보낼 앞머리 목록
-const regionPrefixes = (v) => {
-  if (!v) return '';
-  const [sido, grp] = v.split(' ');
+// 여러 개 고르기: 주소에는 쉼표로 이어서 저장 ('서울 성수·건대,서울 홍대·연남·합정')
+const splitList = (v) => String(v || '').split(',').map((x) => x.trim()).filter(Boolean);
+const regionPrefixes = (v) => [...new Set(splitList(v).flatMap((one) => {
+  const [sido, grp] = one.split(' ');
   const d = grp && REGION_TREE[sido]?.[grp];
-  return d ? d.map((x) => `${sido} ${x}`).join(',') : sido;
-};
-const regionLabel = (v) => v ? v.replace(' ', ' · ') : '지역 전체';
+  return d ? d.map((x) => `${sido} ${x}`) : [sido];
+}))].join(',');
+const multiLabel = (list, all, fmt = (x) => x) => !list.length ? all : list.length === 1 ? fmt(list[0]) : `${fmt(list[0])} 외 ${list.length - 1}`;
+const regionLabel = (v) => multiLabel(splitList(v), '지역 전체', (x) => x.replace(' ', ' · '));
 // 광고주 폼용: 시·도별 시·군·구
 const DISTRICTS = Object.fromEntries(Object.entries(REGION_TREE).map(([k, g]) => [k, [...new Set(Object.values(g).flat())]]));
 const REGIONS = ['서울', '경기', '인천', '부산', '대구', '대전', '광주', '울산', '세종', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주'];
@@ -243,7 +245,9 @@ function markGnb() {
   $$('#gnb [data-g]').forEach((b) => b.classList.toggle('on', b.dataset.g === key));
   const on = $('#gnb .on');
   moveBar($('#gnb'), on);
-  if (on) on.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  // 메뉴 줄만 옆으로 밀기 (scrollIntoView는 페이지까지 위아래로 움직여서 쓰지 않음)
+  const g = $('#gnb');
+  if (on && g.scrollWidth > g.clientWidth) g.scrollTo({ left: on.offsetLeft - (g.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' });
 }
 window.addEventListener('scroll', () => $('#hd').classList.toggle('scrolled', scrollY > 4), { passive: true });
 window.addEventListener('resize', () => markGnb());
@@ -397,16 +401,19 @@ async function viewList() {
     <div class="list-hd"><h1>${title}<span id="cnt"></span></h1></div>
     <div class="fbar">
       ${['', ...TYPES].map((t) => `<button class="pill ${f.type === t ? 'on' : ''}" data-t="${t}">${t || '전체'}</button>`).join('')}
-      <select id="f-ch" aria-label="채널"><option value="">채널 전체</option>${CHANNELS.map((c) => `<option ${f.channel === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
-      <div class="dd dd-pill rg" id="f-rg"><button type="button" class="dd-btn ${f.region ? 'set' : ''}" aria-haspopup="true" aria-expanded="false" aria-label="지역"><span>${esc(regionLabel(f.region))}</span>${DD_ARROW}</button>
-        <div class="dd-menu rg-menu"><div class="rg-sido">${['', ...REGIONS].map((r) => `<button type="button" data-sido="${r}">${r || '전체'}</button>`).join('')}</div><div class="rg-sub"></div></div></div>
+      <div class="dd dd-pill mp" id="f-ch"><button type="button" class="dd-btn ${f.channel ? 'set' : ''}" aria-haspopup="true" aria-expanded="false" aria-label="채널"><span>${esc(multiLabel(splitList(f.channel), '채널 전체'))}</span>${DD_ARROW}</button>
+        <div class="dd-menu mp-menu"><div class="mp-list">${CHANNELS.map((c) => `<button type="button" data-v="${c}">${chIcon(c)}<span>${c}</span>${DD_CHECK}</button>`).join('')}</div>
+        <div class="mp-foot"><button type="button" class="btn btn-sm" data-reset>초기화</button><button type="button" class="btn btn-sm btn-dark" data-apply>적용</button></div></div></div>
+      <div class="dd dd-pill rg mp" id="f-rg"><button type="button" class="dd-btn ${f.region ? 'set' : ''}" aria-haspopup="true" aria-expanded="false" aria-label="지역"><span>${esc(regionLabel(f.region))}</span>${DD_ARROW}</button>
+        <div class="dd-menu rg-menu"><div class="rg-sido">${REGIONS.map((r) => `<button type="button" data-sido="${r}"><span>${r}</span><em></em></button>`).join('')}</div><div class="rg-sub"></div>
+        <div class="mp-foot"><button type="button" class="btn btn-sm" data-reset>초기화</button><button type="button" class="btn btn-sm btn-dark" data-apply>적용</button></div></div></div>
       <select id="f-st" aria-label="모집 상태"><option value="open" ${f.status === 'open' ? 'selected' : ''}>모집중</option><option value="closed" ${f.status === 'closed' ? 'selected' : ''}>모집마감</option><option value="all" ${f.status === 'all' ? 'selected' : ''}>전체</option></select>
       <select id="f-so" class="sortsel" aria-label="정렬"><option value="new" ${f.sort === 'new' ? 'selected' : ''}>최신순</option><option value="deadline" ${f.sort === 'deadline' ? 'selected' : ''}>마감임박순</option><option value="popular" ${f.sort === 'popular' ? 'selected' : ''}>신청많은순</option></select>
     </div>
     <div class="grid" id="grid">${skeleton(8)}</div></div>`;
   $$('[data-t]').forEach((b) => b.onclick = () => set('type', b.dataset.t));
-  $('#f-ch').onchange = (e) => set('channel', e.target.value);
-  regionPicker($('#f-rg'), f.region, (v) => set('region', v));
+  multiPicker($('#f-ch'), splitList(f.channel), (v) => set('channel', v.join(',')));
+  regionPicker($('#f-rg'), splitList(f.region), (v) => set('region', v.join(',')));
   $('#f-st').onchange = (e) => set('status', e.target.value === 'open' ? '' : e.target.value);
   $('#f-so').onchange = (e) => set('sort', e.target.value === 'new' ? '' : e.target.value);
 
@@ -1257,12 +1264,18 @@ function teardown() {
   $('#sticky-cta').innerHTML = '';
   $('#modal-root').innerHTML = '';
 }
+let lastPath = null;
 async function route() {
   teardown();
   const h = location.hash.replace(/\?.*$/, '') || '#/';
   let m;
-  window.scrollTo({ top: 0 });
-  $app.style.animation = 'none'; void $app.offsetWidth; $app.style.animation = '';
+  // 같은 화면에서 필터만 바뀌면 보던 자리 그대로(맨 위로 스르륵 올라가지 않게)
+  const samePage = h === lastPath;
+  lastPath = h;
+  if (!samePage) {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    $app.style.animation = 'none'; void $app.offsetWidth; $app.style.animation = '';
+  } else $app.style.minHeight = $app.offsetHeight + 'px';
   markGnb();
   try {
     if (h === '#/' || h === '') return await viewHome();
@@ -1283,6 +1296,8 @@ async function route() {
     $app.innerHTML = '<div class="wrap"><div class="empty"><b>페이지를 찾을 수 없습니다</b><a class="btn" href="#/">홈으로</a></div></div>';
   } catch (e) {
     $app.innerHTML = `<div class="wrap"><div class="empty"><b>${esc(e.message)}</b><a class="btn" href="#/">홈으로</a></div></div>`;
+  } finally {
+    requestAnimationFrame(() => { $app.style.minHeight = ''; });
   }
 }
 
@@ -1292,29 +1307,58 @@ const DD_CHECK = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="t
 function closeDropdowns(except) {
   $$('.dd.open').forEach((d) => { if (d !== except) { d.classList.remove('open'); d.querySelector('.dd-btn').setAttribute('aria-expanded', 'false'); } });
 }
-function regionPicker(wrap, cur, onPick) {
-  const btn = wrap.querySelector('.dd-btn'), sub = wrap.querySelector('.rg-sub');
-  const [curSido, curGrp] = (cur || '').split(' ');
-  const show = (sido) => {
-    wrap.querySelectorAll('[data-sido]').forEach((b) => b.classList.toggle('on', b.dataset.sido === sido));
-    if (!sido) { sub.innerHTML = `<button type="button" data-v="" class="${!cur ? 'on' : ''}">지역 전체</button>`; return; }
-    const groups = Object.keys(REGION_TREE[sido] || {});
-    sub.innerHTML = [`<button type="button" data-v="${sido}" class="${cur === sido ? 'on' : ''}">${sido} 전체</button>`,
-      ...groups.map((g) => `<button type="button" data-v="${sido} ${g}" class="${curSido === sido && curGrp === g ? 'on' : ''}">${g}</button>`)].join('');
-  };
-  show(curSido || '서울');
+// 여러 개 고르기 공통: 열기·닫기, 초기화·적용
+function pickerShell(wrap, getSel, onPick, redraw) {
+  const btn = wrap.querySelector('.dd-btn');
   wrap.addEventListener('click', (e) => e.stopPropagation());
   btn.onclick = () => {
     const was = wrap.classList.contains('open');
     closeDropdowns();
     if (was) return;
+    redraw();
     wrap.classList.remove('right');
     wrap.classList.add('open'); btn.setAttribute('aria-expanded', 'true');
-    const r = wrap.querySelector('.rg-menu').getBoundingClientRect();
+    const r = wrap.querySelector('.dd-menu').getBoundingClientRect();
     if (r.right > window.innerWidth - 8) wrap.classList.add('right');
   };
-  wrap.querySelector('.rg-sido').onclick = (e) => { const b = e.target.closest('[data-sido]'); if (b) show(b.dataset.sido); };
-  sub.onclick = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; closeDropdowns(); onPick(b.dataset.v); };
+  wrap.querySelector('[data-apply]').onclick = () => { closeDropdowns(); onPick(getSel()); };
+}
+function multiPicker(wrap, cur, onPick) {
+  let sel = [...cur];
+  const draw = () => wrap.querySelectorAll('.mp-list [data-v]').forEach((b) => b.classList.toggle('on', sel.includes(b.dataset.v)));
+  wrap.querySelector('.mp-list').onclick = (e) => {
+    const b = e.target.closest('[data-v]'); if (!b) return;
+    sel = sel.includes(b.dataset.v) ? sel.filter((x) => x !== b.dataset.v) : [...sel, b.dataset.v];
+    draw();
+  };
+  wrap.querySelector('[data-reset]').onclick = () => { sel = []; draw(); };
+  pickerShell(wrap, () => sel, onPick, () => { sel = [...cur]; draw(); });
+}
+function regionPicker(wrap, cur, onPick) {
+  const sub = wrap.querySelector('.rg-sub');
+  let sel = [...cur];
+  let sido = (cur[0] || '서울').split(' ')[0];
+  const draw = () => {
+    wrap.querySelectorAll('[data-sido]').forEach((b) => {
+      const n = sel.filter((v) => v.split(' ')[0] === b.dataset.sido).length;
+      b.classList.toggle('on', b.dataset.sido === sido);
+      b.querySelector('em').textContent = n ? n : '';
+    });
+    const groups = Object.keys(REGION_TREE[sido] || {});
+    sub.innerHTML = [`<button type="button" data-v="${sido}" class="${sel.includes(sido) ? 'on' : ''}"><span>${sido} 전체</span>${DD_CHECK}</button>`,
+      ...groups.map((g) => `<button type="button" data-v="${sido} ${g}" class="${sel.includes(`${sido} ${g}`) ? 'on' : ''}"><span>${g}</span>${DD_CHECK}</button>`)].join('');
+  };
+  wrap.querySelector('.rg-sido').onclick = (e) => { const b = e.target.closest('[data-sido]'); if (b) { sido = b.dataset.sido; draw(); } };
+  sub.onclick = (e) => {
+    const b = e.target.closest('[data-v]'); if (!b) return;
+    const v = b.dataset.v;
+    if (sel.includes(v)) sel = sel.filter((x) => x !== v);
+    else if (v === sido) sel = [...sel.filter((x) => x.split(' ')[0] !== sido), v]; // 시·도 전체를 고르면 그 안의 세부 지역은 뺌
+    else sel = [...sel.filter((x) => x !== sido), v];
+    draw();
+  };
+  wrap.querySelector('[data-reset]').onclick = () => { sel = []; draw(); };
+  pickerShell(wrap, () => sel, onPick, () => { sel = [...cur]; sido = (cur[0] || sido).split(' ')[0]; draw(); });
 }
 function enhanceSelect(sel) {
   if (sel.dataset.dd) return;

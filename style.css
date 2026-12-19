@@ -589,6 +589,23 @@ td a.lk { color: var(--pt-d); font-weight: 600; word-break: break-all; }
 .rg2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 @media (max-width: 768px) { .fbar { position: relative; } .fbar .rg { position: static; } .rg .rg-menu { left: 0; right: 0; width: auto; } .rg-sido, .rg-sub { max-height: 300px; } }
 
+/* 여러 개 고르기 */
+.mp .dd-btn.set { border-color: var(--ink); color: var(--ink); }
+.mp .mp-menu { padding: 0; min-width: 200px; }
+.mp .mp-list { padding: 6px; }
+.mp .mp-list button, .rg .rg-sub button { display: flex; align-items: center; gap: 8px; }
+.mp .mp-list button span, .rg .rg-sub button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mp .mp-list button svg:last-child, .rg .rg-sub button svg { flex: none; opacity: 0; color: var(--pt); }
+.mp .mp-list button.on, .rg .rg-sub button.on { color: var(--pt); font-weight: 700; }
+.mp .mp-list button.on svg:last-child, .rg .rg-sub button.on svg { opacity: 1; }
+.mp-foot { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--line); background: #fff; }
+.dd .dd-menu .mp-foot .btn { display: inline-flex; align-items: center; justify-content: center; width: auto; min-height: 0; height: 34px; padding: 0 16px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink2); font-size: 13.5px; font-weight: 700; }
+.dd .dd-menu .mp-foot .btn-dark { background: var(--ink); border-color: var(--ink); color: #fff; }
+.dd .dd-menu .mp-foot .btn-dark:hover { background: #333; }
+.rg .rg-sido button { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.rg .rg-sido em { font-style: normal; font-size: 11px; font-weight: 800; color: #fff; background: var(--pt); border-radius: 999px; min-width: 18px; height: 18px; padding: 0 5px; display: inline-grid; place-items: center; }
+.rg .rg-sido em:empty { display: none; }
+
 /* ================= 언어 선택 ================= */
 .lang { position: relative; flex: none; }
 .lang-btn { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink2); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: border-color .2s, color .2s; }

@@ -158,7 +158,8 @@
     if (p === '/api/campaigns' && method === 'GET') {
       let list = S.campaigns.filter((c) => !c.hidden && isLive(c));
       const eq = (k, f) => { const v = q.get(k); if (v) list = list.filter((c) => c[f] === v); };
-      eq('category', 'category'); eq('type', 'type'); eq('channel', 'channel'); eq('country', 'country');
+      eq('category', 'category'); eq('type', 'type'); eq('country', 'country');
+      if (q.get('channel')) { const chs = q.get('channel').split(','); list = list.filter((c) => chs.includes(c.channel)); }
       if (q.get('region')) { const rs = q.get('region').split(',').filter(Boolean); list = list.filter((c) => rs.some((r) => (c.region || '').startsWith(r))); }
       if (q.get('ids')) { const ids = q.get('ids').split(',').map(Number); list = list.filter((c) => ids.includes(c.id)); }
       if (q.get('q')) { const k = q.get('q'); list = list.filter((c) => [c.title, c.brand, c.region, c.keywords].some((x) => (x || '').includes(k))); }

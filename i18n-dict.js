@@ -831,3 +831,6 @@ Object.assign(window.I18N_DICT, {
   "활동할 클립 주소": ["Your Naver Clip link", "投稿するNAVERクリップのURL"], "활동할 릴스 주소": ["Your Instagram link (for Reels)", "投稿するインスタのURL(リール用)"],
   "네이버 클립 #개 (#초 이상)": ["# Naver Clip video (#s+)", "NAVERクリップ動画#本(#秒以上)"],
 });
+Object.assign(window.I18N_DICT, {
+  "% 외 #": ["% +#", "%ほか#件"], "초기화": ["Reset", "リセット"], "적용": ["Apply", "適用"],
+});
