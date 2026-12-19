@@ -266,7 +266,9 @@
       <button type="button">${admin ? '회원 화면으로' : '관리자 화면 보기'}</button>`;
     el.querySelector('button').onclick = () => {
       S = load(); S.me = admin ? null : -1; save();
-      location.hash = admin ? '#/' : '#/admin'; location.reload();
+      // 주소만 바꾸고(화면 전환 없이) 새로고침 → 로그인 화면이 잠깐 비치지 않게
+      history.replaceState(null, '', location.pathname + (admin ? '#/' : '#/admin'));
+      location.reload();
     };
     document.body.prepend(el);
   }
