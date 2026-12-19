@@ -18,7 +18,7 @@
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 160px; }
 body {
-  margin: 0; color: var(--ink); background: #fff;
+  margin: 0; color: var(--ink); background: #fff; overflow-x: clip;
   font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   font-size: 15px; line-height: 1.5; letter-spacing: -0.2px; word-break: keep-all;
   -webkit-font-smoothing: antialiased;
@@ -415,6 +415,10 @@ td a.lk { color: var(--pt-d); font-weight: 600; word-break: break-all; }
   .hd-search.open { display: flex; z-index: 2; animation: page .25s; }
   .m-search { display: grid; }
   .hd-user .txt { display: none; }
+  .hd-user { gap: 0; min-width: 0; }
+  .hd-user a, .hd-user button { padding: 6px 7px; font-size: 13px; white-space: nowrap; }
+  .hd-user .join { padding: 7px 10px; }
+  .hd-top { gap: 8px; }
   .gnb button { padding: 10px 11px 11px; font-size: 15px; }
   .banner { height: 230px; margin-top: 14px; border-radius: 12px; }
   .slide-txt { left: 22px; bottom: 26px; right: 22px; }
@@ -549,6 +553,61 @@ td a.lk { color: var(--pt-d); font-weight: 600; word-break: break-all; }
   .own-band h2 { font-size: 21px; }
   .own-band-acts, .own-band-acts .btn { width: 100%; }
 }
+
+/* ================= 공지사항 · 고객센터 ================= */
+.mini-lk { font-size: 13px !important; color: var(--ink3) !important; }
+.help h2 { font-size: 18px; margin: 34px 0 12px; letter-spacing: -.4px; }
+.help-sub, .help-date { color: var(--ink3); font-size: 14px; margin: 0 0 20px; }
+.help-crumb { margin: 0 0 10px; font-size: 14px; }
+.help-crumb a { color: var(--ink3); }
+.help-list { list-style: none; margin: 18px 0 0; padding: 0; border-top: 1px solid var(--ink); }
+.help-list a { display: flex; justify-content: space-between; gap: 16px; padding: 16px 4px; border-bottom: 1px solid var(--line); }
+.help-list a:hover span { text-decoration: underline; }
+.help-list em { font-style: normal; color: var(--ink3); font-size: 13.5px; flex: none; }
+.faq details { border-bottom: 1px solid var(--line); }
+.faq details:first-child { border-top: 1px solid var(--line); }
+.faq summary { list-style: none; cursor: pointer; padding: 15px 30px 15px 4px; font-weight: 700; position: relative; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: ''; position: absolute; right: 8px; top: 50%; width: 8px; height: 8px; border-right: 2px solid var(--ink3); border-bottom: 2px solid var(--ink3); transform: translateY(-70%) rotate(45deg); transition: transform .2s; }
+.faq details[open] summary::after { transform: translateY(-30%) rotate(-135deg); }
+.faq details p { margin: 0 0 16px; padding: 14px 16px; background: var(--bg2); border-radius: 8px; color: var(--ink2); font-size: 14.5px; }
+.qf { max-width: 560px; }
+.adm-h2 { font-size: 20px; margin: 40px 0 14px; letter-spacing: -.5px; }
+
+/* ================= 지역 두 단계 ================= */
+.rg .dd-btn.set { border-color: var(--ink); color: var(--ink); }
+.rg .rg-menu { display: grid; grid-template-columns: 112px 1fr; width: min(520px, calc(100vw - 32px)); padding: 0; overflow: hidden; }
+.rg-sido { max-height: 360px; overflow-y: auto; background: var(--bg2); padding: 6px; border-right: 1px solid var(--line); }
+.rg-sub { max-height: 360px; overflow-y: auto; padding: 8px; display: grid; grid-template-columns: repeat(2, 1fr); align-content: start; gap: 2px; }
+.rg .rg-menu button { display: block; min-height: 0; width: 100%; text-align: left; padding: 9px 10px; border: 0; background: none; border-radius: 7px; font: inherit; font-size: 14px; color: var(--ink2); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rg .rg-sido button.on { background: #fff; color: var(--ink); font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.rg .rg-sub button:hover, .rg .rg-sido button:hover { color: var(--ink); background: rgba(0,0,0,.04); }
+.rg .rg-sub button.on { color: var(--pt); font-weight: 700; background: none; }
+.rg .rg-sub button:first-child { grid-column: 1 / -1; font-weight: 700; color: var(--ink); }
+.rg .rg-sub button:first-child.on { color: var(--pt); }
+.rg2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+@media (max-width: 768px) { .fbar { position: relative; } .fbar .rg { position: static; } .rg .rg-menu { left: 0; right: 0; width: auto; } .rg-sido, .rg-sub { max-height: 300px; } }
+
+/* ================= 언어 선택 ================= */
+.lang { position: relative; flex: none; }
+.lang-btn { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink2); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: border-color .2s, color .2s; }
+.lang-btn:hover { border-color: var(--ink3); color: var(--ink); }
+.lang-menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 130px; padding: 6px; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.1); z-index: 80;
+  opacity: 0; transform: translateY(-4px); pointer-events: none; transition: opacity .16s, transform .16s; }
+.lang.open .lang-menu { opacity: 1; transform: none; pointer-events: auto; }
+.lang.up .lang-menu { top: auto; bottom: calc(100% + 6px); left: 0; right: auto; transform: translateY(4px); }
+.lang.up.open .lang-menu { transform: none; }
+.lang-menu button { display: block; width: 100%; text-align: left; padding: 9px 10px; border: 0; background: none; border-radius: 7px; font: inherit; font-size: 14px; color: var(--ink2); cursor: pointer; }
+.lang-menu button:hover { background: var(--bg2); }
+.lang-menu button.on { color: var(--pt); font-weight: 700; }
+.hd-top .lang { margin-left: 8px; }
+.ft-lang { margin: 0 0 14px; }
+@media (max-width: 768px) {
+  .hd-top .lang-btn span { display: none; }
+  .hd-top .lang-btn { width: 32px; padding: 0; justify-content: center; }
+  .hd-top .lang { margin-left: 4px; }
+}
+html[lang="ja"] body { font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', Meiryo, sans-serif; }
 
 /* ================= 고르기 목록 ================= */
 .dd { position: relative; display: inline-block; }

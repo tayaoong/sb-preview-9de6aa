@@ -38,7 +38,7 @@
   const fail = (s, m) => { throw new Fail(s, m); };
   const needLogin = () => me() || fail(401, '로그인이 필요합니다.');
   const needAdmin = () => (me()?.role === 'admin' ? me() : fail(403, '관리자만 볼 수 있습니다.'));
-  const needOwner = () => { const u = needLogin(); return u.role === 'owner' ? u : fail(403, '업주 회원 전용 메뉴입니다.'); };
+  const needOwner = () => { const u = needLogin(); return u.role === 'owner' ? u : fail(403, '광고주 회원 전용 메뉴입니다.'); };
 
   async function hash(pw) {
     const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('sseobom:' + pw));
@@ -148,7 +148,7 @@
       let list = S.campaigns.filter((c) => !c.hidden && isLive(c));
       const eq = (k, f) => { const v = q.get(k); if (v) list = list.filter((c) => c[f] === v); };
       eq('category', 'category'); eq('type', 'type'); eq('channel', 'channel'); eq('country', 'country');
-      if (q.get('region')) list = list.filter((c) => (c.region || '').startsWith(q.get('region')));
+      if (q.get('region')) { const rs = q.get('region').split(',').filter(Boolean); list = list.filter((c) => rs.some((r) => (c.region || '').startsWith(r))); }
       if (q.get('ids')) { const ids = q.get('ids').split(',').map(Number); list = list.filter((c) => ids.includes(c.id)); }
       if (q.get('q')) { const k = q.get('q'); list = list.filter((c) => [c.title, c.brand, c.region, c.keywords].some((x) => (x || '').includes(k))); }
       const st = q.get('status');
@@ -171,7 +171,7 @@
       const user = needLogin();
       const c = S.campaigns.find((x) => x.id === Number(seg[2]));
       if (!c || c.hidden || !isLive(c)) fail(404, '종료되었거나 없는 캠페인입니다.');
-      if (user.role === 'owner') fail(400, '업주 계정으로는 신청할 수 없습니다. 체험단 회원으로 따로 가입해 주세요.');
+      if (user.role === 'owner') fail(400, '광고주 계정으로는 신청할 수 없습니다. 체험단 회원으로 따로 가입해 주세요.');
       if (user.role === 'admin') fail(400, '관리자 계정으로는 신청할 수 없습니다. 위쪽 띠에서 관리자 보기를 끄고 회원으로 신청해 보세요.');
       if (c.apply_end < t) fail(400, '모집이 마감된 캠페인입니다.');
       const sns_url = str(body.sns_url, 300);
@@ -187,6 +187,7 @@
         if (trip.start < c.announce_date || trip.end > c.review_end) fail(400, `방문 예정일은 선정 발표일(${c.announce_date}) 이후, 리뷰 마감일(${c.review_end}) 이전이어야 합니다.`);
         if (trip.party < 1 || trip.party > 2) fail(400, '방문 인원은 최대 2명입니다.');
         if (!/^[A-Z ]{2,60}$/.test(trip.eng)) fail(400, '현지 예약용 영문 이름을 여권과 같게 입력해 주세요.');
+       if (!body.agree_overseas) fail(400, '일본 업체에 예약 정보를 전달하는 데 동의해 주세요.');
       }
       if (S.apps.some((a) => a.campaign_id === c.id && a.user_id === user.id)) fail(409, '이미 신청한 캠페인입니다.');
       user.phone = phone; user.address = address;
@@ -220,9 +221,20 @@
       a.review_url = url; a.status = 'reviewed'; save(); return { ok: true };
     }
 
-    // 사진 올리기 (업주·관리자)
+    // 1:1 문의 (데모: 이 브라우저에만)
+    if (p === '/api/inquiries' && method === 'POST') {
+      const email = str(body.email, 120), title = str(body.title, 80), text = str(body.body, 2000);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail(400, '이메일 형식을 확인해 주세요.');
+      if (!title || !text) fail(400, '제목과 내용을 적어 주세요.');
+      S.inq = S.inq || []; S.inq.unshift({ id: (S.inq[0]?.id || 0) + 1, email, kind: str(body.kind, 30), title, body: text, done: 0, created_at: new Date().toISOString().slice(0, 19).replace('T', ' ') });
+      save(); return { ok: true };
+    }
+    if (p === '/api/admin/inquiries' && method === 'GET') { needAdmin(); return { inquiries: S.inq || [] }; }
+    if (seg[1] === 'admin' && seg[2] === 'inquiries' && method === 'PUT') { needAdmin(); const q = (S.inq || []).find((x) => x.id === Number(seg[3])); if (q) q.done = body.done ? 1 : 0; save(); return { ok: true }; }
+
+    // 사진 올리기 (광고주·관리자)
     if (p === '/api/admin/upload') {
-      if (!['admin', 'owner'].includes(me()?.role)) fail(403, '업주·관리자만 사진을 올릴 수 있습니다.');
+      if (!['admin', 'owner'].includes(me()?.role)) fail(403, '광고주·관리자만 사진을 올릴 수 있습니다.');
       const file = body instanceof FormData ? body.get('image') || [...body.values()].find((v) => v instanceof File) : null;
       if (!file) fail(400, '이미지 파일을 골라 주세요.');
       if (file.size > 1.5 * 1024 * 1024) fail(400, '데모에서는 1.5MB 이하 사진만 올릴 수 있어요.');
@@ -230,7 +242,7 @@
       return { url };
     }
 
-    // 업주 센터 (데모라서 등록하면 바로 게시)
+    // 광고주 센터 (데모라서 등록하면 바로 게시)
     const counts = (c) => ({ ...withCount(c), review_status: c.review_status || 'approved', reject_reason: c.reject_reason || '',
       selected: appsOf(c.id).filter((a) => ['selected', 'reviewed'].includes(a.status)).length,
       reviewed: appsOf(c.id).filter((a) => a.status === 'reviewed').length });
@@ -284,7 +296,7 @@
         const c = S.campaigns.find((x) => x.id === Number(seg[3])) || fail(404, '종료되었거나 없는 캠페인입니다.');
         if (!['approved', 'rejected', 'pending'].includes(body.status)) fail(400, '검수 상태 값이 올바르지 않습니다.');
         const reason = body.status === 'rejected' ? str(body.reason, 300) : '';
-        if (body.status === 'rejected' && !reason) fail(400, '반려 사유를 적어 주세요. 업주에게 그대로 보여집니다.');
+        if (body.status === 'rejected' && !reason) fail(400, '반려 사유를 적어 주세요. 광고주에게 그대로 보여집니다.');
         c.review_status = body.status; c.reject_reason = reason; save(); return { ok: true };
       }
       if (seg[2] === 'campaigns' && seg.length === 4) {
@@ -326,7 +338,7 @@
 
   // 위쪽 미리보기 띠
   // 관리자 화면 버튼은 비밀 링크(?admin=코드)로 한 번 연 브라우저에서만 보임.
-  // 데모는 가짜 데이터·각자 브라우저 저장이라 실제 보안 장치는 아니고, 업주에게 관리자 버튼을 안 보이게 하는 용도.
+  // 데모는 가짜 데이터·각자 브라우저 저장이라 실제 보안 장치는 아니고, 광고주에게 관리자 버튼을 안 보이게 하는 용도.
   const ADMIN_FLAG = 'ancheja_demo_admin';
   const ADMIN_HASH = '549fc3c314ae24d5e8d4b3d8092e703968579e77563e9dc48b0ccce2e7789969';
   async function checkAdminLink() {
