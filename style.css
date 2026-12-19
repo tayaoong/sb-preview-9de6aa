@@ -595,9 +595,9 @@ td a.lk { color: var(--pt-d); font-weight: 600; word-break: break-all; }
 .mp .mp-list { padding: 6px; }
 .mp .mp-list button, .rg .rg-sub button { display: flex; align-items: center; gap: 8px; }
 .mp .mp-list button span, .rg .rg-sub button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.mp .mp-list button svg:last-child, .rg .rg-sub button svg { flex: none; opacity: 0; color: var(--pt); }
+.mp .mp-list button > svg:last-child, .rg .rg-sub button > svg { flex: none; opacity: 0; color: var(--pt); }
 .mp .mp-list button.on, .rg .rg-sub button.on { color: var(--pt); font-weight: 700; }
-.mp .mp-list button.on svg:last-child, .rg .rg-sub button.on svg { opacity: 1; }
+.mp .mp-list button.on > svg:last-child, .rg .rg-sub button.on > svg { opacity: 1; }
 .mp-foot { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--line); background: #fff; }
 .dd .dd-menu .mp-foot .btn { display: inline-flex; align-items: center; justify-content: center; width: auto; min-height: 0; height: 34px; padding: 0 16px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink2); font-size: 13.5px; font-weight: 700; }
 .dd .dd-menu .mp-foot .btn-dark { background: var(--ink); border-color: var(--ink); color: #fff; }
