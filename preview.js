@@ -240,7 +240,7 @@
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail(400, '이메일 형식을 확인해 주세요.');
       if (!title || !text) fail(400, '제목과 내용을 적어 주세요.');
       S.inq = S.inq || []; S.inq.unshift({ id: (S.inq[0]?.id || 0) + 1, email, kind: str(body.kind, 30), title, body: text, done: 0, created_at: new Date().toISOString().slice(0, 19).replace('T', ' ') });
-      save(); return { ok: true };
+      save(); return { ok: true, notice: talkUrl() ? '데모라서 문의가 전달되지 않아요. 카톡 상담으로 남겨 주세요' : '데모라서 문의가 전달되지 않아요' };
     }
     if (p === '/api/admin/inquiries' && method === 'GET') { needAdmin(); return { inquiries: S.inq || [] }; }
     if (seg[1] === 'admin' && seg[2] === 'inquiries' && method === 'PUT') { needAdmin(); const q = (S.inq || []).find((x) => x.id === Number(seg[3])); if (q) q.done = body.done ? 1 : 0; save(); return { ok: true }; }
@@ -370,12 +370,14 @@
   }
   if (S.me === -1 && !localStorage.getItem(ADMIN_FLAG)) { S.me = null; save(); }
 
+  const talkUrl = () => (typeof SITE !== 'undefined' && SITE.kakao) || '';
   function bar() {
     const el = document.createElement('div');
     el.className = 'pv-bar';
     const admin = S.me === -1;
     const canAdmin = localStorage.getItem(ADMIN_FLAG) === '1';
     el.innerHTML = `<span><b>데모 버전</b> 가입·신청·캠페인 등록은 이 브라우저에만 저장돼요</span>
+      ${talkUrl() ? `<a class="pv-talk" href="${talkUrl()}" target="_blank" rel="noopener noreferrer">실제 입점 상담</a>` : `<a class="pv-talk" href="#/biz">광고주 안내</a>`}
       ${canAdmin ? `<button type="button">${admin ? '회원 화면으로' : '관리자 화면 보기'}</button>` : ''}`;
     const btn = el.querySelector('button');
     if (btn) btn.onclick = () => {
@@ -389,7 +391,7 @@
   const css = document.createElement('style');
   css.textContent = `.pv-bar{display:flex;align-items:center;justify-content:center;gap:12px;padding:7px 14px;background:#111;color:#fff;font-size:13px;position:relative;z-index:60}
     .pv-bar b{color:#FF4D1F;margin-right:6px}.pv-bar button{border:1px solid rgba(255,255,255,.35);background:none;color:#fff;font:inherit;font-size:12.5px;padding:3px 10px;border-radius:999px;cursor:pointer}
-    .pv-bar button:hover{background:rgba(255,255,255,.12)}@media(max-width:768px){.pv-bar{font-size:12px;gap:8px}}`;
+    .pv-bar button:hover{background:rgba(255,255,255,.12)}.pv-talk{color:#fff;background:#FF4D1F;font-weight:700;font-size:12.5px;padding:3px 11px;border-radius:999px;white-space:nowrap}@media(max-width:768px){.pv-bar{font-size:12px;gap:8px}.pv-bar>span{flex:1;min-width:0}}`;
   document.head.appendChild(css);
   const start = () => { bar(); checkAdminLink(); };
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);

@@ -10,6 +10,7 @@ const SITE = {
   email: '',          // 고객 문의 이메일
   tel: '',            // 고객센터 번호
   privacyOfficer: '', // 개인정보 보호책임자
+  kakao: '',         // 카카오톡 오픈채팅 링크 (예: 'https://open.kakao.com/o/xxxx') — 넣으면 '카톡 상담' 버튼이 생겨요
   bank: '토스뱅크 1002-7048-6967',           // 광고비 입금 계좌 (예: '국민 000000-00-000000 예금주 홍길동')
   termsDate: '2026-12-19'
 };
@@ -328,7 +329,7 @@ async function viewHome() {
         <div><span class="lb">사장님이신가요?</span>
           <h2>우리 가게도 체험단 모집하기</h2>
           <p>캠페인을 직접 올리고, 신청한 블로거·인스타그래머를 보고 직접 골라요. 일본 업체도 한국 손님을 모을 수 있어요.</p></div>
-        <div class="own-band-acts"><a class="btn btn-lg" href="#/pricing">요금 보기</a><a class="btn btn-dark btn-lg" href="${state.user?.role === 'owner' ? '#/owner' : '#/signup?type=owner'}">${state.user?.role === 'owner' ? '광고주 센터로' : '광고주로 시작하기'}</a></div>
+        <div class="own-band-acts"><a class="btn btn-lg" href="#/biz">자세히 보기</a><a class="btn btn-dark btn-lg" href="${state.user?.role === 'owner' ? '#/owner' : '#/signup?type=owner'}">${state.user?.role === 'owner' ? '광고주 센터로' : '광고주로 시작하기'}</a></div>
       </section>
       <section class="sec">
         <div class="sec-hd"><div><h2>집에서 받아보는 배송형</h2><p>방문 없이 택배로 받고, 써보고 리뷰</p></div><a class="more" href="#/list?type=배송형">더보기 ›</a></div>
@@ -966,6 +967,57 @@ function payNote(list, isAdmin) {
   return `<div class="pay-note"><b>입금하실 광고비 ${amt}</b> ${SITE.bank ? `${esc(SITE.bank)} · 입금자명은 상호명으로 해 주세요.` : '입금 계좌는 운영팀이 문자로 안내해 드려요.'} 입금이 확인되면 검수 후 게시돼요. 금액은 부가세 별도예요.</div>`;
 }
 
+// 카톡 상담 버튼 (SITE.kakao가 비어 있으면 고객센터로)
+const talkBtn = (cls = 'btn') => SITE.kakao
+  ? `<a class="${cls} btn-talk" href="${esc(SITE.kakao)}" target="_blank" rel="noopener noreferrer">카톡으로 입점 상담</a>`
+  : `<a class="${cls}" href="#/help">입점 문의하기</a>`;
+
+// ───────── 광고주 안내 (광고주에게 보내는 소개 페이지) ─────────
+function viewBiz() {
+  const P = PRICE.PRICING.plans, free = PRICE.PRICING.firstFreeCount;
+  const from = (k) => { const t = P[k].tiers; return PRICE.money(t[t.length - 1][1], P[k].currency); };
+  const start = (k) => PRICE.money(P[k].tiers[0][1], P[k].currency);
+  const owner = state.user?.role === 'owner';
+  const faq = [
+    ['리뷰어는 누가 고르나요?', '사장님이 직접 고르세요. 신청자의 블로그·인스타 주소와 신청 글을 보고 선정 버튼만 누르면 돼요.'],
+    ['상담이나 견적을 꼭 받아야 하나요?', '아니요. 모집 인원만 정하면 금액이 바로 나와요. 궁금한 점이 있을 때만 상담하세요.'],
+    ['리뷰가 올라왔는지 어떻게 알아요?', '선정된 분이 리뷰를 올리면 주소가 광고주 센터에 모여요. 캠페인마다 리뷰 완료 수도 보여요.'],
+    ['리뷰를 안 올리는 사람이 있으면요?', '광고주 센터에서 미등록자를 바로 확인할 수 있어요. 운영팀에 알려 주시면 연락하고, 이후 신청을 막아요.'],
+    ['일본 매장도 등록할 수 있나요?', '네. 한국인 여행자를 방문형 체험단으로 모아 드려요. 처음에는 예약 연결을 운영팀이 도와드려요.']
+  ];
+  $app.innerHTML = `<div class="wrap biz">
+    <div class="biz-hd">
+      <span class="lb">광고주 안내</span>
+      <h1>블로그·인스타 리뷰,<br>체험단으로 모으세요</h1>
+      <p>모집 글은 직접 올리고, 리뷰어는 직접 고르고, 비용은 모집 인원만큼만 내요.</p>
+      <div class="biz-acts">${talkBtn('btn btn-pt btn-lg')}<a class="btn btn-lg" href="${owner ? '#/owner/new' : '#/signup?type=owner'}">${owner ? '캠페인 등록' : '직접 등록해 보기'}</a></div>
+    </div>
+    ${free ? `<div class="pay-note"><b>첫 캠페인 ${free}명 무료</b> 처음 올리는 캠페인은 ${free}명까지 광고비를 받지 않아요.</div>` : ''}
+    <h2 class="adm-h2">이렇게 진행돼요</h2>
+    <ol class="biz-steps">
+      <li><b>캠페인 등록</b><span>제공 내용·모집 인원·지역·채널을 적어요. 5분이면 끝나요.</span></li>
+      <li><b>신청자 보고 선정</b><span>블로그·인스타 주소를 보고 마음에 드는 분만 골라요.</span></li>
+      <li><b>방문·배송 후 리뷰</b><span>선정된 분이 체험하고 정해진 기간 안에 리뷰를 올려요.</span></li>
+      <li><b>리뷰 모아보기</b><span>올라온 리뷰 주소를 광고주 센터에서 한 번에 봐요.</span></li>
+    </ol>
+    <h2 class="adm-h2">다른 곳과 다른 점</h2>
+    <ul class="biz-pts">
+      <li><b>정찰제</b><span>상담·견적 없이 인원수로 금액이 정해져요. 영업 전화도 없어요.</span></li>
+      <li><b>리뷰어 직접 선정</b><span>운영팀이 대신 뽑지 않아요. 우리 가게에 맞는 분을 사장님이 골라요.</span></li>
+      <li><b>채널 골라 모집</b><span>블로그, 클립, 인스타, 릴스, 유튜브 중 원하는 채널만 받을 수 있어요.</span></li>
+      <li><b>일본 매장도</b><span>한국인 여행자를 손님으로 모을 수 있어요.</span></li>
+    </ul>
+    <h2 class="adm-h2">요금</h2>
+    <div class="tbl-wrap"><table class="price-tbl biz-price"><thead><tr><th>종류</th><th>기본</th><th>많이 모집하면</th></tr></thead><tbody>
+      ${[['한국/방문형', '국내 방문형'], ['한국/배송형', '국내 배송형'], ['한국/기자단', '국내 기자단'], ['일본/방문형', '일본 방문형']].map(([k, n]) => `<tr><th>${n}</th><td><b>${start(k)}</b><small>1명당</small></td><td><b>${from(k)}</b><small>1명당</small></td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="biz-more"><a class="lk" href="#/pricing">인원별 요금 자세히 보기 ›</a> <span>부가세 별도</span></p>
+    <h2 class="adm-h2">자주 묻는 질문</h2>
+    <div class="faq">${faq.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>
+    <div class="biz-end"><div><b>궁금한 점은 편하게 물어보세요</b><span>가게 이름과 업종만 알려 주시면 맞는 방식을 안내해 드려요.</span></div>${talkBtn('btn btn-pt btn-lg')}</div>
+  </div>`;
+}
+
 // ───────── 광고주 요금 ─────────
 function viewPricing() {
   const P = PRICE.PRICING.plans;
@@ -976,7 +1028,7 @@ function viewPricing() {
   };
   const ex = PRICE.quote('한국', '방문형', 10);
   $app.innerHTML = `<div class="wrap pricing">
-    <div class="pg-hd"><div><h1>광고주 요금</h1><p>모집 인원만 정하면 금액이 정해져요. 상담·견적 없이 바로 등록하세요.</p></div><a class="btn btn-pt" href="${state.user?.role === 'owner' ? '#/owner/new' : '#/signup?type=owner'}">${state.user?.role === 'owner' ? '캠페인 등록' : '광고주로 시작하기'}</a></div>
+    <div class="pg-hd"><div><h1>광고주 요금</h1><p>모집 인원만 정하면 금액이 정해져요. 상담·견적 없이 바로 등록하세요.</p></div><div class="pg-acts">${talkBtn()}<a class="btn btn-pt" href="${state.user?.role === 'owner' ? '#/owner/new' : '#/signup?type=owner'}">${state.user?.role === 'owner' ? '캠페인 등록' : '광고주로 시작하기'}</a></div></div>
     ${PRICE.PRICING.firstFreeCount ? `<div class="pay-note"><b>첫 등록 ${PRICE.PRICING.firstFreeCount}명 무료</b> 처음 올리는 캠페인은 ${PRICE.PRICING.firstFreeCount}명까지 광고비를 받지 않아요. 더 모집하면 ${PRICE.PRICING.firstFreeCount + 1}번째 분부터 요금이 붙어요.</div>` : ''}
     <h2 class="adm-h2">국내 체험단</h2>
     ${table('한국', [['방문형', '매장 방문 후 리뷰'], ['배송형', '제품 받고 리뷰'], ['기자단', '제공 자료로 원고 작성']])}
@@ -1283,6 +1335,7 @@ function viewHelp() {
     <p class="help-sub">${SITE.tel ? `전화 ${esc(SITE.tel)} · ` : ''}평일 10:00 ~ 18:00 (점심 12:30 ~ 13:30) · 1:1 문의는 보통 1영업일 안에 답해 드려요.</p>
     <h2>자주 묻는 질문</h2>
     <div class="faq">${FAQ.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>
+    ${SITE.kakao ? `<div class="help-talk"><span>광고주·입점 문의는 카톡이 가장 빨라요.</span>${talkBtn('btn btn-pt')}</div>` : ''}
     <h2>1:1 문의</h2>
     <form id="qf" class="qf">
       <div class="fd"><label>문의 종류</label><select name="kind">${['체험단 신청·선정', '일본 체험', '광고주·캠페인 등록', '계정·기타'].map((k) => `<option value="${k}">${k}</option>`).join('')}</select></div>
@@ -1295,8 +1348,8 @@ function viewHelp() {
   $('#qf').onsubmit = async (e) => {
     e.preventDefault();
     try {
-      await api('/api/inquiries', { method: 'POST', body: Object.fromEntries(new FormData(e.target)) });
-      e.target.reset(); toast('문의가 접수되었습니다. 이메일로 답해 드릴게요');
+      const r = await api('/api/inquiries', { method: 'POST', body: Object.fromEntries(new FormData(e.target)) });
+      e.target.reset(); toast(r?.notice || '문의가 접수되었습니다. 이메일로 답해 드릴게요');
     } catch (err) { $('.err', e.target).textContent = err.message; }
   };
 }
@@ -1372,6 +1425,7 @@ async function route() {
     if ((m = h.match(/^#\/notice\/(\d+)$/))) return viewNotice(Number(m[1]));
     if (h === '#/help') return viewHelp();
     if (h === '#/pricing') return viewPricing();
+    if (h === '#/biz') return viewBiz();
     $app.innerHTML = '<div class="wrap"><div class="empty"><b>페이지를 찾을 수 없습니다</b><a class="btn" href="#/">홈으로</a></div></div>';
   } catch (e) {
     $app.innerHTML = `<div class="wrap"><div class="empty"><b>${esc(e.message)}</b><a class="btn" href="#/">홈으로</a></div></div>`;
