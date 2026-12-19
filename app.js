@@ -10,7 +10,7 @@ const SITE = {
   email: '',          // 고객 문의 이메일
   tel: '',            // 고객센터 번호
   privacyOfficer: '', // 개인정보 보호책임자
-  kakao: '',         // 카카오톡 오픈채팅 링크 (예: 'https://open.kakao.com/o/xxxx') — 넣으면 '카톡 상담' 버튼이 생겨요
+  kakao: 'https://open.kakao.com/o/sMWLfd2i',         // 카카오톡 오픈채팅 링크 (예: 'https://open.kakao.com/o/xxxx') — 넣으면 '카톡 상담' 버튼이 생겨요
   bank: '토스뱅크 1002-7048-6967',           // 광고비 입금 계좌 (예: '국민 000000-00-000000 예금주 홍길동')
   termsDate: '2026-12-19'
 };
