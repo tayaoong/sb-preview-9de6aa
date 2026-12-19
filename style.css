@@ -606,6 +606,25 @@ td a.lk { color: var(--pt-d); font-weight: 600; word-break: break-all; }
 .rg .rg-sido em { font-style: normal; font-size: 11px; font-weight: 800; color: #fff; background: var(--pt); border-radius: 999px; min-width: 18px; height: 18px; padding: 0 5px; display: inline-grid; place-items: center; }
 .rg .rg-sido em:empty { display: none; }
 
+/* ================= 광고비 ================= */
+.price-box { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg2); font-size: 13.5px; color: var(--ink3); }
+.price-box .pb-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; color: var(--ink2); font-size: 15px; }
+.price-box .pb-row b { font-size: 19px; color: var(--ink); letter-spacing: -.4px; }
+.price-box s { color: var(--ink3); font-weight: 500; font-size: 14px; margin-right: 4px; }
+.price-box em { font-style: normal; color: var(--pt); font-weight: 700; }
+.price-box .pb-free { color: #4352C9; font-weight: 700; }
+.pay-note { margin: 0 0 16px; padding: 14px 16px; border-radius: 10px; background: #FFF4EF; color: var(--ink2); font-size: 14px; line-height: 1.6; }
+.pay-note b { color: var(--pt); margin-right: 6px; }
+.st.pay-unpaid { background: #FFF1E6; color: #D9480F; }
+.st.pay-paid { background: #E9F7EF; color: #1E8E3E; }
+.st.pay-free { background: #EEF2FF; color: #4352C9; }
+.price-tbl { margin-bottom: 8px; }
+.price-tbl th small, .price-tbl td small { display: block; font-size: 12px; font-weight: 500; color: var(--ink3); }
+.price-tbl td b { font-size: 17px; }
+.price-ex { margin: 22px 0 10px; padding: 14px 16px; border: 1px dashed var(--line); border-radius: 10px; font-size: 14.5px; }
+.price-ex > b:first-child { margin-right: 8px; color: var(--pt); }
+.price-notes { margin: 8px 0 90px; padding-left: 18px; color: var(--ink3); font-size: 14px; line-height: 1.9; }
+
 /* ================= 언어 선택 ================= */
 .lang { position: relative; flex: none; }
 .lang-btn { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink2); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: border-color .2s, color .2s; }

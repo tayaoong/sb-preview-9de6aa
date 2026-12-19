@@ -10,6 +10,7 @@ const SITE = {
   email: '',          // 고객 문의 이메일
   tel: '',            // 고객센터 번호
   privacyOfficer: '', // 개인정보 보호책임자
+  bank: '',           // 광고비 입금 계좌 (예: '국민 000000-00-000000 예금주 홍길동')
   termsDate: '2026-12-19'
 };
 // ─────────────────────────────────────────────
@@ -325,7 +326,7 @@ async function viewHome() {
         <div><span class="lb">사장님이신가요?</span>
           <h2>우리 가게도 체험단 모집하기</h2>
           <p>캠페인을 직접 올리고, 신청한 블로거·인스타그래머를 보고 직접 골라요. 일본 업체도 한국 손님을 모을 수 있어요.</p></div>
-        <div class="own-band-acts"><a class="btn btn-dark btn-lg" href="${state.user?.role === 'owner' ? '#/owner' : '#/signup?type=owner'}">${state.user?.role === 'owner' ? '광고주 센터로' : '광고주로 시작하기'}</a></div>
+        <div class="own-band-acts"><a class="btn btn-lg" href="#/pricing">요금 보기</a><a class="btn btn-dark btn-lg" href="${state.user?.role === 'owner' ? '#/owner' : '#/signup?type=owner'}">${state.user?.role === 'owner' ? '광고주 센터로' : '광고주로 시작하기'}</a></div>
       </section>
       <section class="sec">
         <div class="sec-hd"><div><h2>집에서 받아보는 배송형</h2><p>방문 없이 택배로 받고, 써보고 리뷰</p></div><a class="more" href="#/list?type=배송형">더보기 ›</a></div>
@@ -451,7 +452,7 @@ async function viewJapan() {
     <div class="fbar">
       ${['', ...JP_CITIES].map((c) => `<button class="pill ${f.city === c ? 'on' : ''}" data-city="${c}">${c || '전체 도시'}</button>`).join('')}
       <span class="grow"></span>
-      <select id="j-cat" aria-label="종류"><option value="">종류 전체</option>${JP_CATS.map((c) => `<option ${f.cat === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
+      <select id="j-cat" aria-label="종류"><option value="">종류 전체</option>${JP_CATS.map((c) => `<option value="${c}" ${f.cat === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
       <select id="j-st" aria-label="모집 상태"><option value="open" ${f.status === 'open' ? 'selected' : ''}>모집중</option><option value="closed" ${f.status === 'closed' ? 'selected' : ''}>모집마감</option><option value="all" ${f.status === 'all' ? 'selected' : ''}>전체</option></select>
       <select id="j-so" aria-label="정렬"><option value="deadline" ${f.sort === 'deadline' ? 'selected' : ''}>마감임박순</option><option value="new" ${f.sort === 'new' ? 'selected' : ''}>최신순</option><option value="popular" ${f.sort === 'popular' ? 'selected' : ''}>신청많은순</option></select>
     </div>
@@ -777,7 +778,7 @@ function viewSignup() {
   $app.innerHTML = `<div class="wrap"><form class="auth" id="f">
     <h1>${owner ? '광고주 회원가입' : '회원가입'}</h1>
     <div class="seg" role="tablist"><a href="${sw(false)}" class="${owner ? '' : 'on'}" role="tab" aria-selected="${!owner}">체험단 회원</a><a href="${sw(true)}" class="${owner ? 'on' : ''}" role="tab" aria-selected="${owner}">광고주</a></div>
-    <p class="seg-sub">${owner ? '우리 가게·제품을 체험단으로 알리고 싶은 사장님' : '블로그·인스타·유튜브로 체험하고 리뷰를 남길 분'}</p>
+    <p class="seg-sub">${owner ? '우리 가게·제품을 체험단으로 알리고 싶은 사장님<span> · </span><a class="lk" href="#/pricing">요금 보기</a>' : '블로그·인스타·유튜브로 체험하고 리뷰를 남길 분'}</p>
     <input type="hidden" name="role" value="${owner ? 'owner' : 'user'}">
     <div class="fd"><label>이메일</label><input name="email" type="email" required autocomplete="email"></div>
     <div class="fd"><label>비밀번호<small>8자 이상</small></label><input name="password" type="password" minlength="8" required autocomplete="new-password"></div>
@@ -946,6 +947,47 @@ function countUp(root) {
   });
 }
 
+const PAY = { unpaid: '입금 대기', paid: '입금 완료', free: '무료' };
+function payCell(c) {
+  if (!c.owner_id && c.pay_status === 'free' && !c.price_unit) return '<span class="m">-</span>';
+  if (c.pay_status === 'free') return '<span class="st pay-free">무료</span>';
+  return `<b>${PRICE.money(c.price_total, c.currency)}</b><div><span class="st pay-${esc(c.pay_status)}">${PAY[c.pay_status] || ''}</span></div>`;
+}
+function payNote(list, isAdmin) {
+  const due = list.filter((c) => c.pay_status === 'unpaid' && c.review_status !== 'rejected');
+  if (!due.length) return '';
+  if (isAdmin) return `<div class="pay-note"><b>입금 확인할 캠페인 ${due.length}건</b> 통장에 들어온 걸 확인하고 '입금 확인하고 승인'을 누르면 바로 게시돼요.</div>`;
+  const sum = (cur) => due.filter((c) => c.currency === cur).reduce((a, c) => a + c.price_total, 0);
+  const amt = ['KRW', 'JPY'].filter((k) => sum(k)).map((k) => PRICE.money(sum(k), k)).join(' + ');
+  return `<div class="pay-note"><b>입금하실 광고비 ${amt}</b> ${SITE.bank ? `${esc(SITE.bank)} · 입금자명은 상호명으로 해 주세요.` : '입금 계좌는 운영팀이 문자로 안내해 드려요.'} 입금이 확인되면 검수 후 게시돼요. 금액은 부가세 별도예요.</div>`;
+}
+
+// ───────── 광고주 요금 ─────────
+function viewPricing() {
+  const P = PRICE.PRICING.plans;
+  const table = (country, rows) => {
+    const first = P[`${country}/방문형`];
+    return `<div class="tbl price-tbl"><table><thead><tr><th>체험 유형</th>${first.tiers.map(([n], i) => `<th>${i ? `${n}명 이상` : `기본 (최소 ${n}명)`}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map(([type, note]) => { const p = P[`${country}/${type}`]; return `<tr><th>${type}<small>${note}</small></th>${p.tiers.map(([, price]) => `<td><b>${PRICE.money(price, p.currency)}</b><small>1명당</small></td>`).join('')}</tr>`; }).join('')}</tbody></table></div>`;
+  };
+  const ex = PRICE.quote('한국', '방문형', 10);
+  $app.innerHTML = `<div class="wrap pricing">
+    <div class="pg-hd"><div><h1>광고주 요금</h1><p>모집 인원만 정하면 금액이 정해져요. 상담·견적 없이 바로 등록하세요.</p></div><a class="btn btn-pt" href="${state.user?.role === 'owner' ? '#/owner/new' : '#/signup?type=owner'}">${state.user?.role === 'owner' ? '캠페인 등록' : '광고주로 시작하기'}</a></div>
+    ${PRICE.PRICING.firstFreeCount ? `<div class="pay-note"><b>첫 등록 ${PRICE.PRICING.firstFreeCount}명 무료</b> 처음 올리는 캠페인은 ${PRICE.PRICING.firstFreeCount}명까지 광고비를 받지 않아요. 더 모집하면 ${PRICE.PRICING.firstFreeCount + 1}번째 분부터 요금이 붙어요.</div>` : ''}
+    <h2 class="adm-h2">국내 체험단</h2>
+    ${table('한국', [['방문형', '매장 방문 후 리뷰'], ['배송형', '제품 받고 리뷰'], ['기자단', '제공 자료로 원고 작성']])}
+    <h2 class="adm-h2">일본 체험단</h2>
+    ${table('일본', [['방문형', '한국 여행자가 방문 후 리뷰'], ['배송형', '제품 받고 리뷰'], ['기자단', '제공 자료로 원고 작성']])}
+    <div class="price-ex"><b>예시</b> <span>방문형 10명 모집 → ${PRICE.money(ex.unit, ex.currency)} × 10명</span> = <b>${PRICE.money(ex.total, ex.currency)}</b> <span>부가세 별도</span></div>
+    <ul class="price-notes">
+      <li>금액은 모두 1명당, 부가세 별도예요. 광고비는 캠페인을 등록할 때 자동으로 계산돼요.</li>
+      <li>체험단에게 제공하는 음식·제품·숙박은 광고주가 직접 준비해요.</li>
+      <li>등록 → 광고비 입금 → 운영팀 확인 후 게시. 입금은 계좌이체로 받아요.</li>
+      <li>모집·선정·리뷰 확인은 광고주 센터에서 직접 할 수 있어요.</li>
+    </ul>
+  </div>`;
+}
+
 async function viewDash(mode) {
   if (guardMode(mode)) return;
   const M = MODES[mode];
@@ -962,22 +1004,25 @@ async function viewDash(mode) {
   }
   const empty = !isAdmin && !campaigns.length;
   $app.innerHTML = `<div class="wrap">
-    <div class="pg-hd"><div><h1>${M.title}</h1><p>${!isAdmin && state.user.company ? `${esc(state.user.company)} · ` : ''}${M.sub}</p></div><a href="${M.base}/new" class="btn btn-pt">캠페인 등록</a></div>
+    <div class="pg-hd"><div><h1>${M.title}</h1><p>${!isAdmin && state.user.company ? `${esc(state.user.company)} · ` : ''}${M.sub}</p></div><div class="acts-row">${isAdmin ? '' : '<a href="#/pricing" class="btn">요금 보기</a>'}<a href="${M.base}/new" class="btn btn-pt">캠페인 등록</a></div></div>
     <div class="stats">${stats.map(([k, v]) => `<div class="stat"><span>${k}</span><b data-count="${v}">0</b></div>`).join('')}</div>
     ${empty ? `<div class="own-empty">
         <h2>첫 체험단을 모집해 보세요</h2>
         <ol class="own-steps">
           <li><b>캠페인 등록</b><span>제공 내역, 일정, 사진을 올려요</span></li>
-          <li><b>운영팀 검수</b><span>보통 1영업일 안에 게시돼요</span></li>
+          <li><b>광고비 입금</b><span>인원에 맞춰 금액이 자동 계산돼요 · 첫 등록 10명 무료</span></li>
+          <li><b>운영팀 검수</b><span>입금 확인 후 보통 1영업일 안에 게시돼요</span></li>
           <li><b>신청자 선정</b><span>블로그·인스타를 보고 직접 골라요</span></li>
           <li><b>리뷰 확인</b><span>올라온 리뷰 주소를 여기서 봐요</span></li>
         </ol>
         <a href="${M.base}/new" class="btn btn-dark btn-lg">캠페인 등록하기</a></div>`
-    : `<div class="tbl"><table><thead><tr><th>캠페인</th><th>상태</th><th>유형</th><th>모집 마감</th><th>신청</th><th>선정</th><th>리뷰</th><th></th></tr></thead>
+    : `${payNote(campaigns, isAdmin)}<div class="tbl"><table><thead><tr><th>캠페인</th><th>상태</th><th>광고비</th><th>유형</th><th>모집 마감</th><th>신청</th><th>선정</th><th>리뷰</th><th></th></tr></thead>
     <tbody>${campaigns.map((c) => {
       const live = c.review_status === 'approved';
       const acts = [];
-      if (isAdmin && c.review_status === 'pending') acts.push(`<button class="btn btn-sm btn-pt" data-approve="${c.id}">승인</button>`, `<button class="btn btn-sm" data-reject="${c.id}">반려</button>`);
+      if (isAdmin && c.review_status === 'pending') acts.push(c.pay_status === 'unpaid'
+        ? `<button class="btn btn-sm btn-pt" data-approve="${c.id}" data-paid="${esc(PRICE.money(c.price_total, c.currency))}">입금 확인하고 승인</button>`
+        : `<button class="btn btn-sm btn-pt" data-approve="${c.id}">승인</button>`, `<button class="btn btn-sm" data-reject="${c.id}">반려</button>`);
       if (live || isAdmin) acts.push(`<a class="btn btn-sm btn-dark" href="${M.base}/c/${c.id}">신청자</a>`);
       if (isAdmin || !live) acts.push(`<a class="btn btn-sm" href="${M.base}/edit/${c.id}">수정</a>`);
       acts.push(`<a class="btn btn-sm" href="#/c/${c.id}">${live ? '보기' : '미리보기'}</a>`);
@@ -987,6 +1032,7 @@ async function viewDash(mode) {
         ${isAdmin && c.owner_company ? `<div class="m">광고주 ${esc(c.owner_company)}${c.owner_phone ? ` · ${esc(c.owner_phone)}` : ''}</div>` : ''}
         ${c.review_status === 'rejected' && c.reject_reason ? `<div class="m rs-why">반려 사유: ${esc(c.reject_reason)}</div>` : ''}</td>
       <td>${rsTag(c.review_status)}</td>
+      <td>${payCell(c)}</td>
       <td>${esc(c.type)}<div class="m">${esc(c.channel)}</div></td>
       <td>${md(c.apply_end)}<div class="m">${c.apply_end < today ? '마감' : left(c.apply_end, today) === 0 ? '오늘 마감' : 'D-' + left(c.apply_end, today)}</div></td>
       <td><b>${c.applicants}</b></td><td>${c.selected} / ${c.recruit_count}</td><td>${c.reviewed}</td>
@@ -1004,7 +1050,9 @@ async function viewDash(mode) {
     $$('[data-qdone]').forEach((b) => b.onclick = async () => { await api(`/api/admin/inquiries/${b.dataset.qdone}`, { method: 'PUT', body: { done: true } }); viewDash(mode); });
   }
   $$('[data-approve]').forEach((b) => b.onclick = async () => {
-    try { await api(`/api/admin/campaigns/${b.dataset.approve}/review`, { method: 'PUT', body: { status: 'approved' } }); toast('승인했습니다. 지금부터 사이트에 보여요'); viewDash(mode); }
+    const paid = b.dataset.paid;
+    if (paid && !confirm(`광고비 ${paid} 입금을 확인했나요? 확인하면 바로 사이트에 게시돼요.`)) return;
+    try { await api(`/api/admin/campaigns/${b.dataset.approve}/review`, { method: 'PUT', body: { status: 'approved', paid: !!paid } }); toast('승인했습니다. 지금부터 사이트에 보여요'); viewDash(mode); }
     catch (err) { toast(err.message); }
   });
   $$('[data-reject]').forEach((b) => b.onclick = () => openModal(`<form id="rjf"><h2>검수 반려</h2><p class="sub">적은 사유가 광고주 센터에 그대로 보여요.</p>
@@ -1062,7 +1110,7 @@ async function viewCampaignForm(id, mode) {
     $app.innerHTML = `<div class="wrap"><div class="empty"><b>게시 중인 캠페인은 직접 수정할 수 없어요</b>바꿀 내용을 운영팀에 알려 주시면 확인 후 반영해 드려요.<br><a class="btn" href="${M.base}">광고주 센터로</a></div></div>`;
     return;
   }
-  const opt = (list, v) => list.map((x) => `<option ${x === v ? 'selected' : ''}>${x}</option>`).join('');
+  const opt = (list, v) => list.map((x) => `<option value="${esc(x)}" ${x === v ? 'selected' : ''}>${x}</option>`).join('');
   $app.innerHTML = `<div class="wrap">
     <div class="pg-hd"><div><h1>${id ? '캠페인 수정' : '캠페인 등록'}</h1>${!isAdmin ? '<p>등록하면 운영팀이 내용을 확인한 뒤(보통 1영업일) 사이트에 올려요.</p>' : ''}</div><a class="btn" href="${M.base}">목록</a></div>
     ${!isAdmin && c.review_status === 'rejected' && c.reject_reason ? `<div class="rs-banner rejected"><b>반려 사유</b> ${esc(c.reject_reason)}<br>고친 뒤 저장하면 다시 검수 요청돼요.</div>` : ''}
@@ -1077,6 +1125,7 @@ async function viewCampaignForm(id, mode) {
         <div class="fd"><label>채널</label><select name="channel">${opt(CHANNELS, c.channel)}</select></div>
         <div class="fd full"><label>제공내역</label><input name="offer" required maxlength="300" value="${esc(c.offer)}" placeholder="예) 브런치 2인 세트 (5만원 상당)"></div>
         <div class="fd"><label>모집 인원</label><input name="recruit_count" type="number" min="1" max="999" required value="${esc(c.recruit_count)}"></div>
+        ${isAdmin ? '' : '<div class="fd full"><div class="price-box" id="pbox"></div></div>'}
         <div class="fd"><label>검색 키워드<small>쉼표로 구분</small></label><input name="keywords" value="${esc(c.keywords)}" placeholder="성수맛집, 성수브런치"></div>
       </div>
       <h3>일정</h3>
@@ -1087,7 +1136,7 @@ async function viewCampaignForm(id, mode) {
       </div>
       <h3>방문·수령 정보</h3>
       <div class="grid2">
-        <div class="fd" id="rg-kr"><label>지역<small>시·도와 시·군·구</small></label><div class="rg2"><select id="rg-sido" aria-label="시·도"><option value="">시·도</option>${REGIONS.map((r) => `<option ${String(c.region || '').split(' ')[0] === r ? 'selected' : ''}>${r}</option>`).join('')}</select><select id="rg-gu" aria-label="시·군·구"></select></div></div>
+        <div class="fd" id="rg-kr"><label>지역<small>시·도와 시·군·구</small></label><div class="rg2"><select id="rg-sido" aria-label="시·도"><option value="">시·도</option>${REGIONS.map((r) => `<option value="${r}" ${String(c.region || '').split(' ')[0] === r ? 'selected' : ''}>${r}</option>`).join('')}</select><select id="rg-gu" aria-label="시·군·구"></select></div></div>
         <div class="fd" id="rg-jp"><label>지역<small>예) 교토 기온</small></label><input id="rg-jp-in" value="${esc(c.region)}" placeholder="교토 기온"></div>
         <input type="hidden" name="region" value="${esc(c.region)}">
         <div class="fd"><label>방문 주소<small>지도에 표시</small></label><input name="address" value="${esc(c.address)}"></div>
@@ -1133,12 +1182,32 @@ async function viewCampaignForm(id, mode) {
     };
   };
   drawPicks();
+  // 광고비: 나라·유형·인원이 바뀌면 바로 다시 계산 (실제 금액은 서버가 같은 표로 다시 계산)
+  if (!isAdmin) {
+    const paidLock = c.pay_status === 'paid';
+    const mine = (await api('/api/owner/campaigns')).campaigns;
+    const first = id ? !mine.some((x) => x.id < Number(id)) : !mine.length;
+    if (paidLock) ['country', 'type', 'recruit_count'].forEach((n) => { F[n].disabled = true; });
+    const drawPrice = () => {
+      const q = PRICE.quote(F.country.value, F.type.value, F.recruit_count.value, first);
+      F.recruit_count.min = q.min;
+      const tiers = PRICE.planOf(F.country.value, F.type.value).tiers;
+      $('#pbox').innerHTML = paidLock
+        ? `<b>광고비 ${PRICE.money(c.price_total, c.currency)} · 입금 완료</b><span>입금한 캠페인은 인원·유형·나라를 바꿀 수 없어요.</span>`
+        : `<div class="pb-row"><span>${esc(F.type.value)} ${q.count}명 × ${PRICE.money(q.unit, q.currency)}</span><b>${q.freeN ? `<s>${PRICE.money(q.unit * q.count, q.currency)}</s> ` : ''}${PRICE.money(q.total, q.currency)}</b></div>
+          ${q.freeN ? `<span class="pb-free">첫 캠페인이라 ${q.freeN}명은 무료${q.paidN ? `, ${q.paidN}명만 요금이 붙어요` : '예요'}</span>` : ''}
+          <span>${q.count < q.min ? `<em>최소 ${q.min}명부터 모집할 수 있어요.</em> ` : ''}${tiers.map(([n, p], i) => `<span>${i ? `${n}명 이상` : '1명당'} ${PRICE.money(p, q.currency)}</span>`).join(' · ')} · <span>부가세 별도</span> · <a class="lk" href="#/pricing" target="_blank">요금표</a></span>`;
+    };
+    drawPrice();
+    ['country', 'type'].forEach((n) => F[n].addEventListener('change', drawPrice));
+    F.recruit_count.addEventListener('input', drawPrice);
+  }
   // 지역: 한국은 시·도 → 시·군·구, 일본은 직접 입력
   const curGu = String(c.region || '').split(' ').slice(1).join(' ');
   const drawGu = () => {
     const ds = DISTRICTS[$('#rg-sido').value] || [];
     const list = curGu && !ds.includes(curGu) && $('#rg-sido').value === String(c.region || '').split(' ')[0] ? [...ds, curGu] : ds;
-    $('#rg-gu').innerHTML = `<option value="">${ds.length ? '시·군·구' : '전체'}</option>` + list.map((d) => `<option ${d === curGu ? 'selected' : ''}>${d}</option>`).join('');
+    $('#rg-gu').innerHTML = `<option value="">${ds.length ? '시·군·구' : '전체'}</option>` + list.map((d) => `<option value="${esc(d)}" ${d === curGu ? 'selected' : ''}>${d}</option>`).join('');
     $('#rg-gu').dispatchEvent(new Event('change'));
   };
   const syncCountry = () => { const jp = F.country.value === '일본'; $('#rg-kr').hidden = jp; $('#rg-jp').hidden = !jp; };
@@ -1207,7 +1276,7 @@ function viewHelp() {
     <div class="faq">${FAQ.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>
     <h2>1:1 문의</h2>
     <form id="qf" class="qf">
-      <div class="fd"><label>문의 종류</label><select name="kind">${['체험단 신청·선정', '일본 체험', '광고주·캠페인 등록', '계정·기타'].map((k) => `<option>${k}</option>`).join('')}</select></div>
+      <div class="fd"><label>문의 종류</label><select name="kind">${['체험단 신청·선정', '일본 체험', '광고주·캠페인 등록', '계정·기타'].map((k) => `<option value="${k}">${k}</option>`).join('')}</select></div>
       <div class="fd"><label>답변 받을 이메일</label><input name="email" type="email" required value="${esc(u?.email || '')}"></div>
       <div class="fd"><label>제목</label><input name="title" required maxlength="80"></div>
       <div class="fd"><label>내용</label><textarea name="body" required maxlength="2000" placeholder="캠페인 이름이나 신청한 날짜를 적어 주시면 더 빨리 확인할 수 있어요."></textarea></div>
@@ -1293,6 +1362,7 @@ async function route() {
     if (h === '#/notice') return viewNotice(null);
     if ((m = h.match(/^#\/notice\/(\d+)$/))) return viewNotice(Number(m[1]));
     if (h === '#/help') return viewHelp();
+    if (h === '#/pricing') return viewPricing();
     $app.innerHTML = '<div class="wrap"><div class="empty"><b>페이지를 찾을 수 없습니다</b><a class="btn" href="#/">홈으로</a></div></div>';
   } catch (e) {
     $app.innerHTML = `<div class="wrap"><div class="empty"><b>${esc(e.message)}</b><a class="btn" href="#/">홈으로</a></div></div>`;

@@ -133,6 +133,7 @@
   // 화면 바꾸기
   const SKIP = 'script,style,textarea,[data-noi18n],[contenteditable]';
   const done = new WeakMap();
+  const doneAttr = new WeakMap();
   const ATTRS = ['placeholder', 'aria-label', 'title', 'alt'];
   function textNode(n) {
     if (done.get(n) === n.data) return;
@@ -145,7 +146,16 @@
   }
   function element(el) {
     if (el.closest && el.closest(SKIP)) return;
-    for (const a of ATTRS) { const v = el.getAttribute && el.getAttribute(a); if (v && HAN.test(v)) el.setAttribute(a, tr(v)); }
+    if (!el.getAttribute) return;
+    let seen = doneAttr.get(el);
+    for (const a of ATTRS) {
+      const v = el.getAttribute(a);
+      if (!v || !HAN.test(v) || (seen && seen[a] === v)) continue; // 이미 번역해 둔 값이면 다시 건드리지 않음
+      const t = tr(v);
+      if (!seen) doneAttr.set(el, (seen = {}));
+      seen[a] = t;
+      if (t !== v) el.setAttribute(a, t);
+    }
   }
   function walk(root) {
     if (root.nodeType === 3) return textNode(root);

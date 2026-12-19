@@ -256,6 +256,7 @@
 
     // 광고주 센터 (데모라서 등록하면 바로 게시)
     const counts = (c) => ({ ...withCount(c), review_status: c.review_status || 'approved', reject_reason: c.reject_reason || '',
+      price_unit: c.price_unit || 0, price_total: c.price_total || 0, currency: c.currency || 'KRW', pay_status: c.pay_status || 'free',
       selected: appsOf(c.id).filter((a) => ['selected', 'reviewed'].includes(a.status)).length,
       reviewed: appsOf(c.id).filter((a) => a.status === 'reviewed').length });
     const applicantsOf = (c, full) => appsOf(c.id).map((a) => {
@@ -269,9 +270,12 @@
       const own = (id) => S.campaigns.find((x) => x.id === Number(id) && x.owner_id === user.id) || fail(404, '내 캠페인이 아닙니다.');
       if (p === '/api/owner/campaigns' && method === 'GET') return { campaigns: S.campaigns.filter((c) => c.owner_id === user.id).sort((a, b) => b.id - a.id).map(counts), today: t };
       if (p === '/api/owner/campaigns' && method === 'POST') {
-        const c = readCampaign({ ...body, hidden: false }); const id = S.seq.c++;
-        S.campaigns.push({ id, ...c, owner_id: user.id, review_status: 'approved', reject_reason: '', created_at: new Date().toISOString().slice(0, 19).replace('T', ' ') });
-        save(); return { ok: true, id, notice: '데모라서 바로 게시됐어요. 실제로는 운영팀 검수 후 게시돼요' };
+        const c = readCampaign({ ...body, hidden: false });
+        const q = window.PRICE.quote(c.country, c.type, c.recruit_count, !S.campaigns.some((x) => x.owner_id === user.id));
+        if (q.count < q.min) fail(400, `모집 인원은 최소 ${q.min}명부터예요.`);
+        const id = S.seq.c++;
+        S.campaigns.push({ id, ...c, owner_id: user.id, review_status: 'approved', reject_reason: '', price_unit: q.unit, price_total: q.total, currency: q.currency, pay_status: q.total ? 'paid' : 'free', created_at: new Date().toISOString().slice(0, 19).replace('T', ' ') });
+        save(); return { ok: true, id, notice: `데모라서 입금 없이 바로 게시됐어요. 실제로는 광고비${q.total ? ` ${window.PRICE.money(q.total, q.currency)}` : ''} 입금·검수 후 게시돼요` };
       }
       if (seg[2] === 'campaigns' && seg.length === 4) {
         const c = own(seg[3]);
@@ -309,6 +313,8 @@
         if (!['approved', 'rejected', 'pending'].includes(body.status)) fail(400, '검수 상태 값이 올바르지 않습니다.');
         const reason = body.status === 'rejected' ? str(body.reason, 300) : '';
         if (body.status === 'rejected' && !reason) fail(400, '반려 사유를 적어 주세요. 광고주에게 그대로 보여집니다.');
+        if (body.status === 'approved' && c.pay_status === 'unpaid' && !body.paid) fail(400, '입금 확인 후 승인할 수 있어요.');
+        if (body.paid && c.pay_status === 'unpaid') c.pay_status = 'paid';
         c.review_status = body.status; c.reject_reason = reason; save(); return { ok: true };
       }
       if (seg[2] === 'campaigns' && seg.length === 4) {
