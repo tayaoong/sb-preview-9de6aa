@@ -1,8 +1,8 @@
-// 써봄 체험단 - 화면
+// 안녕하세요체험단입니다잘부탁드립니다 - 화면
 // ─────────────────────────────────────────────
 // 사업자 정보: 실제 운영 전에 채워 주세요. 빈 칸은 화면에 나오지 않습니다.
 const SITE = {
-  company: '',        // 상호 예) 써봄
+  company: '',        // 상호
   ceo: '',            // 대표자
   bizNo: '',          // 사업자등록번호
   mailOrderNo: '',    // 통신판매업 신고번호
@@ -26,7 +26,7 @@ const CHANNELS = ['블로그', '인스타', '유튜브'];
 const REGIONS = ['서울', '경기', '인천', '부산', '대구', '대전', '광주', '울산', '세종', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주'];
 const ST = { applied: '신청완료', selected: '선정', rejected: '미선정', reviewed: '리뷰완료' };
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
-const DISCLOSE = '본 포스팅은 써봄을 통해 업체로부터 제품(서비스)을 무상으로 제공받아 작성되었습니다.';
+const DISCLOSE = '본 포스팅은 안체잘부를 통해 업체로부터 제품(서비스)을 무상으로 제공받아 작성되었습니다.';
 
 // ───────── 도구 ─────────
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -232,7 +232,7 @@ function renderFooter() {
 
 // ───────── 홈 ─────────
 const BANNERS = [
-  { img: 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?w=1800&q=75&auto=format&fit=crop', lb: 'NEW · 일본 체험단', h: '교토에서 기모노 입고,\n말차까지 체험단으로', p: '현지 예약은 써봄이 대신 · 일본어 몰라도 OK', to: '#/japan' },
+  { img: 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?w=1800&q=75&auto=format&fit=crop', lb: 'NEW · 일본 체험단', h: '교토에서 기모노 입고,\n말차까지 체험단으로', p: '현지 예약은 저희가 대신 · 일본어 몰라도 OK', to: '#/japan' },
   { img: 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=1800&q=75&auto=format&fit=crop', lb: '연말 모임', h: '송년회 장소,\n체험단으로 먼저 가보기', p: '서울·경기 맛집 체험 지금 모집 중', to: '#/list?cat=맛집' },
   { img: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=1800&q=75&auto=format&fit=crop', lb: '겨울 여행', h: '주중 1박 숙박 체험\n이번 주에 마감돼요', p: '전주 부티크 스테이 · 강릉 오션뷰 풀빌라', to: '#/list?cat=숙박' },
   { img: 'https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?w=1800&q=75&auto=format&fit=crop', lb: '뷰티', h: '건조한 겨울 피부엔\n본품 그대로 받아보기', p: '페이스 오일 · 진정 앰플 배송형 체험', to: '#/list?cat=뷰티' }
@@ -270,9 +270,9 @@ async function viewHome() {
       <section class="jp-band">
         <img src="https://images.unsplash.com/photo-1624253321171-1be53e12f5f4?w=1800&q=75&auto=format&fit=crop" alt="" loading="lazy">
         <div class="jp-band-in">
-          <span class="lb">써봄 재팬</span>
+          <span class="lb">JAPAN</span>
           <h2>일본 여행 가는 김에,<br>체험단으로</h2>
-          <p>교토 다도부터 하코네 료칸까지. 여행 일정에 맞춰 신청하면 현지 예약은 써봄이 대신 잡아 드려요.</p>
+          <p>교토 다도부터 하코네 료칸까지. 여행 일정에 맞춰 신청하면 현지 예약은 저희가 대신 잡아 드려요.</p>
           <a class="btn" href="#/japan">일본 체험 전체보기</a>
         </div>
       </section>
@@ -390,14 +390,14 @@ async function viewJapan() {
     <section class="jp-hero">
       <img src="https://images.unsplash.com/photo-1624253321171-1be53e12f5f4?w=1800&q=75&auto=format&fit=crop" alt="">
       <div class="jp-hero-in">
-        <span class="lb">써봄 재팬</span>
+        <span class="lb">JAPAN</span>
         <h1>일본 여행,<br>체험단으로 더 깊게</h1>
-        <p>교토·도쿄·오사카·후쿠오카 현지 업체가 한국 여행자를 기다려요.<br>예약은 써봄이 대신, 일본어 몰라도 괜찮아요.</p>
+        <p>교토·도쿄·오사카·후쿠오카 현지 업체가 한국 여행자를 기다려요.<br>예약은 저희가 대신, 일본어 몰라도 괜찮아요.</p>
       </div>
     </section>
     <ol class="jp-steps">
       <li><b>여행 일정에 맞춰 신청</b><span>방문 예정일과 인원을 적어 주세요</span></li>
-      <li><b>선정되면 현지 예약 대행</b><span>써봄이 업체에 직접 예약해 드려요</span></li>
+      <li><b>선정되면 현지 예약 대행</b><span>저희가 업체에 직접 예약해 드려요</span></li>
       <li><b>여행 중 무료 체험</b><span>예약자 영문 이름만 말하면 끝</span></li>
       <li><b>인스타·블로그 리뷰</b><span>방문 후 14일 이내 등록</span></li>
     </ol>
@@ -524,7 +524,7 @@ async function viewDetail(id) {
       </section>
       ${jp ? `<section class="blk"><h3>일본 체험, 이렇게 진행돼요</h3>
         <div class="jp-guide">
-          <div><b>현지 예약 대행</b><span>선정되면 방문 희망일을 받아 써봄이 업체에 직접 예약해요.</span></div>
+          <div><b>현지 예약 대행</b><span>선정되면 방문 희망일을 받아 저희가 업체에 직접 예약해요.</span></div>
           <div><b>일본어 몰라도 OK</b><span>예약자 영문 이름만 말하면 돼요. 한국어 안내문도 드려요.</span></div>
           <div><b>비용은 이것만</b><span>항공권·숙소(숙박 캠페인 제외)·현지 교통비는 본인 부담이에요.</span></div>
           <div><b>방문 후 14일 이내 리뷰</b><span>인스타·블로그에 올리고 주소를 등록하면 끝.</span></div>
@@ -995,7 +995,7 @@ async function viewAdminForm(id) {
 // ───────── 약관·안내 ─────────
 const DOCS = {
   terms: () => `<h1>이용약관</h1><div class="date">시행일 ${SITE.termsDate}</div>
-    <h2>제1조 (목적)</h2><p>이 약관은 써봄(이하 "회사")이 제공하는 체험단 중개 서비스(이하 "서비스")의 이용 조건과 절차, 회사와 회원의 권리·의무를 정합니다.</p>
+    <h2>제1조 (목적)</h2><p>이 약관은 안녕하세요체험단입니다잘부탁드립니다(이하 "회사")이 제공하는 체험단 중개 서비스(이하 "서비스")의 이용 조건과 절차, 회사와 회원의 권리·의무를 정합니다.</p>
     <h2>제2조 (서비스 내용)</h2><p>회사는 광고주가 등록한 체험 캠페인을 회원에게 소개하고, 회원의 신청을 광고주에게 전달하며, 선정·리뷰 등록 과정을 관리합니다. 제공 내역과 체험 진행은 각 광고주의 책임하에 이루어집니다.</p>
     <h2>제3조 (회원의 의무)</h2><ol><li>회원은 선정된 캠페인의 리뷰 미션을 리뷰 마감일까지 이행해야 합니다.</li><li>리뷰에는 대가를 받았다는 사실을 공정거래위원회 「추천·보증 등에 관한 표시·광고 심사지침」에 따라 명확히 밝혀야 합니다.</li><li>타인의 SNS 계정을 도용하거나 허위 정보로 신청해서는 안 됩니다.</li></ol>
     <h2>제4조 (이용 제한)</h2><p>선정 후 정당한 사유 없이 리뷰를 등록하지 않거나, 제공받은 제품·서비스를 되파는 등 부정 이용이 확인되면 회사는 신청 제한 또는 이용 정지를 할 수 있습니다.</p>
