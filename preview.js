@@ -78,6 +78,7 @@
     if (!CATEGORIES.includes(c.category)) fail(400, '카테고리를 골라 주세요.');
     if (!COUNTRIES.includes(c.country)) fail(400, '국가를 골라 주세요.');
     if (!TYPES.includes(c.type)) fail(400, '체험 유형을 골라 주세요.');
+    if (c.country === '일본' && !window.PRICE.JP_TYPES.includes(c.type)) fail(400, '일본 체험단은 방문형만 등록할 수 있어요.');
     if (!CHANNELS.includes(c.channel)) fail(400, '채널을 골라 주세요.');
     if (![c.apply_end, c.announce_date, c.review_end].every(isDate)) fail(400, '날짜를 모두 입력해 주세요.');
     if (!(c.apply_end <= c.announce_date && c.announce_date <= c.review_end)) fail(400, '날짜 순서는 모집 마감 ≤ 발표일 ≤ 리뷰 마감이어야 합니다.');

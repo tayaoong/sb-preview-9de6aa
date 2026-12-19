@@ -251,6 +251,8 @@ function markGnb() {
   if (on && g.scrollWidth > g.clientWidth) g.scrollTo({ left: on.offsetLeft - (g.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' });
 }
 window.addEventListener('scroll', () => $('#hd').classList.toggle('scrolled', scrollY > 4), { passive: true });
+// 상세 탭이 헤더 바로 밑에 딱 붙도록 실제 헤더 높이를 씀 (1px 틈 사이로 글이 비치는 것 방지)
+new ResizeObserver(() => document.documentElement.style.setProperty('--hd-h', `${Math.round($('#hd').getBoundingClientRect().height)}px`)).observe($('#hd'));
 window.addEventListener('resize', () => markGnb());
 $('#hd-search').onsubmit = (e) => {
   e.preventDefault();
@@ -375,11 +377,13 @@ function startBanner() {
   $$('[data-bn]').forEach((b) => b.onclick = (e) => { e.preventDefault(); show(i + Number(b.dataset.bn)); });
   const bn = $('#banner');
   let sx = null;
-  bn.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; }, { passive: true });
+  let sy = 0;
+  bn.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
   bn.addEventListener('touchend', (e) => {
     if (sx === null) return;
-    const dx = e.changedTouches[0].clientX - sx;
-    if (Math.abs(dx) > 40) show(i + (dx < 0 ? 1 : -1));
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    // 세로로 내리는 손짓은 배너 넘김으로 치지 않음
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) show(i + (dx < 0 ? 1 : -1));
     sx = null;
   });
   show(0);
@@ -977,7 +981,7 @@ function viewPricing() {
     <h2 class="adm-h2">국내 체험단</h2>
     ${table('한국', [['방문형', '매장 방문 후 리뷰'], ['배송형', '제품 받고 리뷰'], ['기자단', '제공 자료로 원고 작성']])}
     <h2 class="adm-h2">일본 체험단</h2>
-    ${table('일본', [['방문형', '한국 여행자가 방문 후 리뷰'], ['배송형', '제품 받고 리뷰'], ['기자단', '제공 자료로 원고 작성']])}
+    ${table('일본', [['방문형', '한국 여행자가 방문 후 리뷰']])}
     <div class="price-ex"><b>예시</b> <span>방문형 10명 모집 → ${PRICE.money(ex.unit, ex.currency)} × 10명</span> = <b>${PRICE.money(ex.total, ex.currency)}</b> <span>부가세 별도</span></div>
     <ul class="price-notes">
       <li>금액은 모두 1명당, 부가세 별도예요. 광고비는 캠페인을 등록할 때 자동으로 계산돼요.</li>
@@ -1210,7 +1214,12 @@ async function viewCampaignForm(id, mode) {
     $('#rg-gu').innerHTML = `<option value="">${ds.length ? '시·군·구' : '전체'}</option>` + list.map((d) => `<option value="${esc(d)}" ${d === curGu ? 'selected' : ''}>${d}</option>`).join('');
     $('#rg-gu').dispatchEvent(new Event('change'));
   };
-  const syncCountry = () => { const jp = F.country.value === '일본'; $('#rg-kr').hidden = jp; $('#rg-jp').hidden = !jp; };
+  const syncCountry = () => {
+    const jp = F.country.value === '일본'; $('#rg-kr').hidden = jp; $('#rg-jp').hidden = !jp;
+    // 일본은 방문형만: 다른 유형은 숨기고 방문형으로 맞춤
+    [...F.type.options].forEach((o) => { o.hidden = o.disabled = jp && !PRICE.JP_TYPES.includes(o.value); });
+    if (jp && !PRICE.JP_TYPES.includes(F.type.value)) { F.type.value = PRICE.JP_TYPES[0]; F.type.dispatchEvent(new Event('change')); }
+  };
   drawGu(); syncCountry();
   $('#rg-sido').onchange = drawGu;
   F.country.addEventListener('change', syncCountry);
@@ -1446,11 +1455,13 @@ function enhanceSelect(sel) {
   menu.className = 'dd-menu'; menu.setAttribute('role', 'listbox');
   const draw = () => {
     btn.innerHTML = `<span>${esc(sel.options[sel.selectedIndex]?.text || '')}</span>${DD_ARROW}`;
-    menu.innerHTML = [...sel.options].map((o, i) => `<button type="button" role="option" data-i="${i}" aria-selected="${i === sel.selectedIndex}" class="${i === sel.selectedIndex ? 'on' : ''}"><span>${esc(o.text)}</span>${i === sel.selectedIndex ? DD_CHECK : ''}</button>`).join('');
+    menu.innerHTML = [...sel.options].map((o, i) => o.hidden ? '' : `<button type="button" role="option" data-i="${i}" aria-selected="${i === sel.selectedIndex}" class="${i === sel.selectedIndex ? 'on' : ''}"><span>${esc(o.text)}</span>${i === sel.selectedIndex ? DD_CHECK : ''}</button>`).join('');
   };
   draw();
   wrap.append(btn, menu);
+  sel.addEventListener('change', draw); // 코드로 값·숨김이 바뀌어도 버튼·목록을 맞춤
   const open = () => {
+    draw();
     closeDropdowns(wrap);
     wrap.classList.remove('up', 'right');
     wrap.classList.add('open'); btn.setAttribute('aria-expanded', 'true');

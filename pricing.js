@@ -7,11 +7,10 @@
       '한국/방문형': { currency: 'KRW', min: 5, tiers: [[5, 20000], [10, 18000], [30, 15000]] },
       '한국/배송형': { currency: 'KRW', min: 5, tiers: [[5, 7900], [10, 7100], [30, 5900]] },
       '한국/기자단': { currency: 'KRW', min: 5, tiers: [[5, 15000], [10, 13000], [30, 10000]] },
-      '일본/방문형': { currency: 'JPY', min: 3, tiers: [[3, 4000], [10, 3500], [30, 3000]] },
-      '일본/배송형': { currency: 'JPY', min: 3, tiers: [[3, 4000], [10, 3500], [30, 3000]] },
-      '일본/기자단': { currency: 'JPY', min: 3, tiers: [[3, 3000], [10, 2500], [30, 2000]] }
+      '일본/방문형': { currency: 'JPY', min: 3, tiers: [[3, 4000], [10, 3500], [30, 3000]] } // 일본은 방문형만
     }
   };
+  const JP_TYPES = ['방문형']; // 일본 체험단에서 고를 수 있는 유형
   const planOf = (country, type) => PRICING.plans[`${country === '일본' ? '일본' : '한국'}/${type}`] || PRICING.plans['한국/방문형'];
   // 견적: 인원에 맞는 1명당 금액 × (인원 - 무료 인원). first = 광고주의 첫 캠페인인지
   function quote(country, type, count, first) {
@@ -29,7 +28,7 @@
     const lang = typeof window !== 'undefined' && window.LANG;
     return lang === 'en' ? `₩${v}` : lang === 'ja' ? `${v}ウォン` : `${v}원`;
   };
-  const api = { PRICING, planOf, quote, money };
+  const api = { PRICING, JP_TYPES, planOf, quote, money };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PRICE = api;
 })(typeof window !== 'undefined' ? window : globalThis);

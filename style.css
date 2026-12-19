@@ -545,14 +545,20 @@ td a.lk { color: var(--pt-d); font-weight: 600; word-break: break-all; }
 .own-band .lb { display: inline-block; font-size: 12.5px; font-weight: 800; color: var(--pt); margin-bottom: 8px; }
 .own-band h2 { margin: 0; font-size: 26px; letter-spacing: -1px; }
 .own-band p { margin: 8px 0 0; color: rgba(255,255,255,.7); font-size: 14.5px; max-width: 560px; }
-.own-band .btn { background: #fff; border-color: #fff; color: var(--ink); }
-.own-band .btn:hover { background: var(--pt); border-color: var(--pt); color: #fff; }
+.own-band-acts { display: flex; gap: 10px; }
+/* 요금 보기는 테두리만, 광고주로 시작하기는 주황 — 두 버튼이 붙어 보이지 않게 */
+.own-band .btn { background: transparent; border-color: rgba(255,255,255,.35); color: #fff; }
+.own-band .btn:hover { border-color: #fff; }
+.own-band .btn.btn-dark { background: var(--pt); border-color: var(--pt); color: #fff; }
+.own-band .btn.btn-dark:hover { filter: brightness(1.06); }
 @media (max-width: 768px) {
   .owner-lk { display: none; }
   .own-steps { grid-template-columns: 1fr 1fr; }
   .own-band { padding: 26px 22px; margin-top: 44px; }
   .own-band h2 { font-size: 21px; }
-  .own-band-acts, .own-band-acts .btn { width: 100%; }
+  .own-band-acts { width: 100%; }
+  .own-band-acts .btn { flex: 1; min-width: 0; padding-left: 8px; padding-right: 8px; }
+  .own-band-acts .btn:first-child { flex: 0 0 38%; }
 }
 
 /* ================= 공지사항 · 고객센터 ================= */
@@ -620,7 +626,16 @@ td a.lk { color: var(--pt-d); font-weight: 600; word-break: break-all; }
 .st.pay-free { background: #EEF2FF; color: #4352C9; }
 .price-tbl { margin-bottom: 8px; }
 .price-tbl th small, .price-tbl td small { display: block; font-size: 12px; font-weight: 500; color: var(--ink3); }
-.price-tbl td b { font-size: 17px; }
+.price-tbl td b { font-size: 17px; white-space: nowrap; }
+.price-tbl table { min-width: 0; }
+.price-tbl tbody th { white-space: normal; word-break: keep-all; color: var(--ink); }
+@media (max-width: 768px) {
+  .price-tbl th, .price-tbl td { padding-left: 6px; padding-right: 6px; }
+  .price-tbl thead th { font-size: 12px; white-space: nowrap; }
+  .price-tbl td b { font-size: 14.5px; letter-spacing: -.3px; }
+  .price-tbl tbody th { font-size: 14px; }
+  .price-tbl th small, .price-tbl td small { font-size: 11px; }
+}
 .price-ex { margin: 22px 0 10px; padding: 14px 16px; border: 1px dashed var(--line); border-radius: 10px; font-size: 14.5px; }
 .price-ex > b:first-child { margin-right: 8px; color: var(--pt); }
 .price-notes { margin: 8px 0 90px; padding-left: 18px; color: var(--ink3); font-size: 14px; line-height: 1.9; }
@@ -675,4 +690,11 @@ html[lang="ja"] body { font-family: 'Pretendard Variable', Pretendard, -apple-sy
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   .card { opacity: 1; transform: none; }
+}
+
+/* ================= 휴대폰 스크롤 안정 ================= */
+/* 손가락으로 내릴 때 카드가 들썩이지 않게: 떠오르는 효과 없이 바로 보이기 */
+@media (hover: none), (max-width: 768px) {
+  .card { opacity: 1; transform: none; transition: none; }
+  .row { scroll-snap-type: x proximity; scroll-behavior: auto; overscroll-behavior-x: contain; }
 }

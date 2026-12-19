@@ -889,3 +889,6 @@ Object.assign(window.I18N_DICT, {
   "입금 확인 후 보통 #영업일 안에 게시돼요": ["Usually live within # business day after payment", "入金確認後、通常#営業日以内に掲載"],
   "입금한 캠페인": ["Paid campaign", "入金済みキャンペーン"],
 });
+Object.assign(window.I18N_DICT, {
+  "일본 체험단은 방문형만 등록할 수 있어요.": ["Japan campaigns can only be visit-type.", "日本の体験団は来店型のみ登録できます。"],
+});
