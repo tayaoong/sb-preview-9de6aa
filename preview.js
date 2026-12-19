@@ -394,5 +394,5 @@
     .pv-bar button:hover{background:rgba(255,255,255,.12)}.pv-talk{color:#fff;background:#FF4D1F;font-weight:700;font-size:12.5px;padding:3px 11px;border-radius:999px;white-space:nowrap}@media(max-width:768px){.pv-bar{font-size:12px;gap:8px}.pv-bar>span{flex:1;min-width:0}}`;
   document.head.appendChild(css);
   const start = () => { bar(); checkAdminLink(); };
-  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
