@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta name="robots" content="noindex, nofollow">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>써봄 체험단</title>
+  <meta name="description" content="맛집·뷰티·숙박·제품 체험단 모집. 블로그·인스타·유튜브 체험단 신청은 써봄에서.">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net">
+  <link rel="preconnect" href="https://images.unsplash.com">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23111'/><circle cx='24' cy='9' r='4' fill='%23FF4D1F'/></svg>">
+</head>
+<body>
+  <header class="hd" id="hd">
+    <div class="wrap hd-top">
+      <a href="#/" class="wordmark" aria-label="써봄 홈">써봄<i></i></a>
+      <form class="hd-search" id="hd-search" role="search">
+        <input id="hd-q" type="search" placeholder="지역, 업체명, 제품으로 찾기" autocomplete="off">
+        <button aria-label="검색"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+      </form>
+      <nav class="hd-user" id="hd-user"></nav>
+    </div>
+    <div class="wrap gnb-wrap">
+      <nav class="gnb" id="gnb"></nav>
+    </div>
+  </header>
+  <main id="app"></main>
+  <footer class="ft">
+    <div class="wrap">
+      <div class="ft-links">
+        <a href="#/terms">이용약관</a>
+        <a href="#/privacy"><b>개인정보처리방침</b></a>
+        <a href="#/guide">체험단 이용 안내</a>
+      </div>
+      <div class="ft-info" id="ft-info"></div>
+      <p class="ft-copy">© 써봄. 써봄에 등록된 캠페인의 제공 내역과 진행은 각 광고주의 책임하에 진행됩니다.</p>
+    </div>
+  </footer>
+  <div id="sticky-cta"></div>
+  <div id="modal-root"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="data.js"></script>
+  <script src="preview.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

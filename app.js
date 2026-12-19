@@ -1,0 +1,1125 @@
+// 써봄 체험단 - 화면
+// ─────────────────────────────────────────────
+// 사업자 정보: 실제 운영 전에 채워 주세요. 빈 칸은 화면에 나오지 않습니다.
+const SITE = {
+  company: '',        // 상호 예) 써봄
+  ceo: '',            // 대표자
+  bizNo: '',          // 사업자등록번호
+  mailOrderNo: '',    // 통신판매업 신고번호
+  address: '',        // 사업장 주소
+  email: '',          // 고객 문의 이메일
+  tel: '',            // 고객센터 번호
+  privacyOfficer: '', // 개인정보 보호책임자
+  termsDate: '2026-12-19'
+};
+// ─────────────────────────────────────────────
+
+const $app = document.getElementById('app');
+const state = { user: null, timers: [], observers: [], cleanup: [] };
+const CATS = ['맛집', '뷰티', '숙박', '제품', '생활', '반려동물', '문화'];
+const ALL_CATS = [...CATS, '체험'];
+const JP_CATS = ['맛집', '숙박', '체험'];
+const JP_CITIES = ['도쿄', '오사카', '교토', '후쿠오카', '하코네', '야마나시'];
+const isJP = (c) => c && c.country === '일본';
+const TYPES = ['방문형', '배송형', '기자단'];
+const CHANNELS = ['블로그', '인스타', '유튜브'];
+const REGIONS = ['서울', '경기', '인천', '부산', '대구', '대전', '광주', '울산', '세종', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주'];
+const ST = { applied: '신청완료', selected: '선정', rejected: '미선정', reviewed: '리뷰완료' };
+const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+const DISCLOSE = '본 포스팅은 써봄을 통해 업체로부터 제품(서비스)을 무상으로 제공받아 작성되었습니다.';
+
+// ───────── 도구 ─────────
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const safeUrl = (u) => (/^https?:\/\//i.test(u || '') || /^\/uploads\//.test(u || '') || /^data:image\//.test(u || '') ? u : '');
+const lines = (s) => String(s || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+async function api(path, opts = {}) {
+  const isForm = opts.body instanceof FormData;
+  const res = await fetch(path, {
+    method: opts.method || 'GET',
+    headers: opts.body && !isForm ? { 'Content-Type': 'application/json' } : {},
+    body: opts.body ? (isForm ? opts.body : JSON.stringify(opts.body)) : undefined,
+    credentials: 'same-origin'
+  });
+  let data = {};
+  try { data = await res.json(); } catch (e) { /* 빈 응답 */ }
+  if (!res.ok) throw new Error(data.error || '일시적인 오류입니다. 잠시 후 다시 시도해 주세요.');
+  return data;
+}
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => t.classList.remove('show'), 2000);
+}
+async function copy(text, msg) {
+  try { await navigator.clipboard.writeText(text); toast(msg || '복사했습니다'); }
+  catch (e) { toast('복사하지 못했습니다. 길게 눌러 직접 복사해 주세요.'); }
+}
+function d0(s) { return new Date(s + 'T00:00:00'); }
+function left(end, today) { return Math.round((d0(end) - d0(today)) / 86400000); }
+function md(s) { const d = d0(s); return `${d.getMonth() + 1}.${d.getDate()}(${WEEK[d.getDay()]})`; }
+function mdLong(s) { const d = d0(s); return `${d.getMonth() + 1}월 ${d.getDate()}일(${WEEK[d.getDay()]})`; }
+function ddayTag(end, today) {
+  const n = left(end, today);
+  if (n < 0) return '<span class="dday end">마감</span>';
+  if (n === 0) return '<span class="dday urgent">오늘 마감</span>';
+  if (n <= 2) return `<span class="dday urgent">D-${n}</span>`;
+  return `<span class="dday">D-${n}</span>`;
+}
+function chIcon(ch) {
+  if (ch === '블로그') return '<i class="chi blog">B</i>';
+  if (ch === '인스타') return '<i class="chi insta"><svg viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 8a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/><circle cx="17.5" cy="6.5" r="1.5"/></svg></i>';
+  return '<i class="chi yt"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></i>';
+}
+function shortRegion(r) { return String(r || '').split(' ').slice(-1)[0]; }
+function titleHTML(c) {
+  const rg = isJP(c) ? String(c.region || '').split(' ')[0] : shortRegion(c.region);
+  return `${c.region ? `<span class="rg">[${esc(rg)}]</span> ` : ''}${esc(c.title)}`;
+}
+function statusTag(s) { return `<span class="st st-${esc(s)}">${ST[s] || esc(s)}</span>`; }
+function go(h) { location.hash = h; }
+function hashParams() { const i = location.hash.indexOf('?'); return new URLSearchParams(i >= 0 ? location.hash.slice(i + 1) : ''); }
+
+// ───────── 찜 (이 기기에 저장) ─────────
+const likes = {
+  get() { try { return JSON.parse(localStorage.getItem('sseobom_likes') || '[]'); } catch (e) { return []; } },
+  has(id) { return this.get().includes(Number(id)); },
+  toggle(id) {
+    id = Number(id);
+    const l = this.get();
+    const on = !l.includes(id);
+    const next = on ? [id, ...l] : l.filter((x) => x !== id);
+    localStorage.setItem('sseobom_likes', JSON.stringify(next.slice(0, 100)));
+    renderUser();
+    return on;
+  }
+};
+const HEART = '<svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.6 4.5 7 4.5c2 0 3.4 1.1 5 3 1.6-1.9 3-3 5-3 3.4 0 5.6 3.4 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg>';
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-like]');
+  if (!b) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const on = likes.toggle(b.dataset.like);
+  $$(`[data-like="${b.dataset.like}"]`).forEach((x) => {
+    x.classList.toggle('on', on);
+    x.classList.remove('pop');
+    void x.offsetWidth;
+    if (on) x.classList.add('pop');
+  });
+  toast(on ? '찜 목록에 담았어요' : '찜을 해제했어요');
+});
+
+// ───────── 이미지·등장 효과 ─────────
+function wireImgs(root = document) {
+  $$('img[data-fade]', root).forEach((img) => {
+    const ok = () => img.classList.add('ok');
+    if (img.complete && img.naturalWidth) ok(); else img.addEventListener('load', ok, { once: true });
+  });
+}
+function reveal(root = document) {
+  const io = new IntersectionObserver((ents) => {
+    let i = 0;
+    ents.forEach((en) => {
+      if (!en.isIntersecting) return;
+      en.target.style.transitionDelay = `${(i++ % 4) * 70}ms`;
+      en.target.classList.add('in');
+      io.unobserve(en.target);
+    });
+  }, { rootMargin: '0px 0px -40px 0px' });
+  $$('.card:not(.in)', root).forEach((c) => io.observe(c));
+  state.observers.push(io);
+  wireImgs(root);
+}
+
+// ───────── 카드 ─────────
+function card(c, today) {
+  const n = left(c.apply_end, today);
+  const ratio = c.recruit_count ? c.applicants / c.recruit_count : 0;
+  const img = safeUrl(c.image);
+  return `<a class="card" href="#/c/${c.id}">
+    <div class="thumb ${n < 0 ? 'closed' : ''}">
+      ${img ? `<img data-fade src="${esc(img.replace('w=1200', 'w=600'))}" alt="" loading="lazy">` : `<div class="noimg">${esc(c.brand)}</div>`}
+      ${ddayTag(c.apply_end, today)}
+      ${isJP(c) ? '<span class="jp"><i></i>JAPAN</span>' : ''}
+      <button class="like ${likes.has(c.id) ? 'on' : ''}" data-like="${c.id}" aria-label="찜하기">${HEART}</button>
+    </div>
+    <div class="cb">
+      <div class="ch-line">${chIcon(c.channel)}${esc(c.channel)} · ${esc(c.type)}</div>
+      <div class="ct">${titleHTML(c)}</div>
+      <div class="co">${esc(c.offer)}</div>
+      <div class="cc"><span>신청 <b>${c.applicants}</b> / ${c.recruit_count}명</span>${ratio >= 2 ? `<span class="hot">경쟁 ${ratio.toFixed(1)}:1</span>` : ''}</div>
+    </div></a>`;
+}
+function skeleton(n) {
+  return Array.from({ length: n }, () => '<div class="card sk"><div class="thumb"></div><div class="bar-sk"></div><div class="bar-sk s"></div></div>').join('');
+}
+
+// ───────── 헤더 ─────────
+function renderUser() {
+  const el = $('#hd-user');
+  const lc = likes.get().length;
+  const searchBtn = '<button class="m-search" id="m-search" aria-label="검색"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>';
+  if (!state.user) {
+    el.innerHTML = `${searchBtn}<a href="#/my?tab=like" class="txt heart-count">찜${lc ? `<em>${lc}</em>` : ''}</a><a href="#/login">로그인</a><a href="#/signup" class="join">회원가입</a>`;
+  } else {
+    el.innerHTML = `${searchBtn}<a href="#/my?tab=like" class="txt heart-count">찜${lc ? `<em>${lc}</em>` : ''}</a>
+      ${state.user.role === 'admin' ? '<a href="#/admin">관리자</a>' : '<a href="#/my">내 체험</a>'}
+      <button id="logout" class="txt">로그아웃</button>`;
+    $('#logout').onclick = async () => {
+      await api('/api/logout', { method: 'POST' });
+      state.user = null;
+      renderUser();
+      toast('로그아웃되었습니다');
+      go('#/');
+    };
+  }
+  $('#m-search').onclick = () => { const f = $('#hd-search'); f.classList.toggle('open'); if (f.classList.contains('open')) $('#hd-q').focus(); };
+}
+
+const GNB = [['home', '홈'], ['japan', '일본 체험'], ['|'], ...CATS.map((c) => [c, c]), ['|'], ['기자단', '기자단'], ['deadline', '마감임박']];
+function renderGnb() {
+  $('#gnb').innerHTML = GNB.map(([k, l]) => (k === '|' ? '<span class="sep"></span>'
+    : `<button data-g="${esc(k)}" class="${k === 'deadline' ? 'hot' : k === 'japan' ? 'jp-g' : ''}">${k === 'japan' ? '<i></i>' : ''}${esc(l)}</button>`)).join('') + '<span class="gnb-bar"></span>';
+  $$('#gnb [data-g]').forEach((b) => b.onclick = () => {
+    const k = b.dataset.g;
+    if (k === 'home') go('#/');
+    else if (k === '기자단') go('#/list?type=기자단');
+    else if (k === 'deadline') go('#/list?sort=deadline');
+    else if (k === 'japan') go('#/japan');
+    else go(`#/list?cat=${encodeURIComponent(k)}`);
+  });
+}
+function moveBar(container, btn) {
+  const bar = $('.gnb-bar', container);
+  if (!bar) return;
+  if (!btn) { bar.style.width = '0'; return; }
+  bar.style.left = `${btn.offsetLeft + 12}px`;
+  bar.style.width = `${btn.offsetWidth - 24}px`;
+}
+function markGnb() {
+  const h = location.hash.replace(/\?.*$/, '') || '#/';
+  const p = hashParams();
+  let key = null;
+  if (h === '#/' || h === '') key = 'home';
+  else if (h === '#/japan') key = 'japan';
+  else if (h === '#/list') key = p.get('cat') || (p.get('type') === '기자단' ? '기자단' : p.get('sort') === 'deadline' ? 'deadline' : null);
+  $$('#gnb [data-g]').forEach((b) => b.classList.toggle('on', b.dataset.g === key));
+  const on = $('#gnb .on');
+  moveBar($('#gnb'), on);
+  if (on) on.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+}
+window.addEventListener('scroll', () => $('#hd').classList.toggle('scrolled', scrollY > 4), { passive: true });
+window.addEventListener('resize', () => markGnb());
+$('#hd-search').onsubmit = (e) => {
+  e.preventDefault();
+  const q = $('#hd-q').value.trim();
+  $('#hd-search').classList.remove('open');
+  go(q ? `#/list?q=${encodeURIComponent(q)}` : '#/list');
+};
+
+function renderFooter() {
+  const f = [
+    ['상호', SITE.company], ['대표', SITE.ceo], ['사업자등록번호', SITE.bizNo], ['통신판매업신고', SITE.mailOrderNo],
+    ['주소', SITE.address], ['고객센터', SITE.tel], ['이메일', SITE.email], ['개인정보보호책임자', SITE.privacyOfficer]
+  ].filter(([, v]) => v);
+  $('#ft-info').innerHTML = f.length ? f.map(([k, v]) => `<span>${k} ${esc(v)}</span>`).join('') : '';
+}
+
+// ───────── 홈 ─────────
+const BANNERS = [
+  { img: 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?w=1800&q=75&auto=format&fit=crop', lb: 'NEW · 일본 체험단', h: '교토에서 기모노 입고,\n말차까지 체험단으로', p: '현지 예약은 써봄이 대신 · 일본어 몰라도 OK', to: '#/japan' },
+  { img: 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=1800&q=75&auto=format&fit=crop', lb: '연말 모임', h: '송년회 장소,\n체험단으로 먼저 가보기', p: '서울·경기 맛집 체험 지금 모집 중', to: '#/list?cat=맛집' },
+  { img: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=1800&q=75&auto=format&fit=crop', lb: '겨울 여행', h: '주중 1박 숙박 체험\n이번 주에 마감돼요', p: '전주 부티크 스테이 · 강릉 오션뷰 풀빌라', to: '#/list?cat=숙박' },
+  { img: 'https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?w=1800&q=75&auto=format&fit=crop', lb: '뷰티', h: '건조한 겨울 피부엔\n본품 그대로 받아보기', p: '페이스 오일 · 진정 앰플 배송형 체험', to: '#/list?cat=뷰티' }
+];
+const QI = {
+  '맛집': '<path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-2.5 1-4 3.5-4 7v3h4"/>',
+  '뷰티': '<path d="M9 3h6v4H9zM8 7h8l1 3v10a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V10z"/><path d="M7 13h10"/>',
+  '숙박': '<path d="M3 19V6M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-7v6"/><circle cx="7" cy="11" r="2"/>',
+  '제품': '<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+  '생활': '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
+  '반려동물': '<circle cx="5.5" cy="10" r="2"/><circle cx="9.5" cy="5.5" r="2"/><circle cx="14.5" cy="5.5" r="2"/><circle cx="18.5" cy="10" r="2"/><path d="M12 11c-3 0-6 4-6 7 0 2 2 3 3.5 2.5S11 20 12 20s1 .9 2.5.5S18 20 18 18c0-3-3-7-6-7z"/>',
+  '문화': '<path d="M4 7a2 2 0 0 0 0 4v6h16v-6a2 2 0 0 1 0-4V5H4z"/><path d="M10 5v14" stroke-dasharray="2 2"/>',
+  '기자단': '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'
+};
+
+async function viewHome() {
+  $app.innerHTML = `
+    <div class="wrap">
+      <section class="banner" id="banner">
+        ${BANNERS.map((b, i) => `<a class="slide ${i === 0 ? 'on' : ''}" href="${b.to}">
+          <img src="${b.img}" alt="">
+          <div class="slide-txt"><span class="lb">${esc(b.lb)}</span><h2>${esc(b.h)}</h2><p>${esc(b.p)}</p></div></a>`).join('')}
+        <div class="bn-ctrl"><button data-bn="-1" aria-label="이전"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m15 6-6 6 6 6"/></svg></button>
+          <span><b id="bn-i">1</b> / ${BANNERS.length}</span>
+          <button data-bn="1" aria-label="다음"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m9 6 6 6-6 6"/></svg></button></div>
+        <div class="bn-progress" id="bn-pg"></div>
+      </section>
+      <nav class="quick">${[...CATS, '기자단'].map((c) => `<button data-q="${c}"><span class="qi"><svg viewBox="0 0 24 24">${QI[c]}</svg></span>${c}</button>`).join('')}</nav>
+
+      <section class="sec">
+        <div class="sec-hd"><div><h2>오늘·내일 마감<small id="dl-n"></small></h2><p>놓치면 다음 모집까지 기다려야 해요</p></div>
+          <div class="arrows"><button data-arr="-1" aria-label="이전">‹</button><button data-arr="1" aria-label="다음">›</button></div></div>
+        <div class="row" id="row-dl">${skeleton(4)}</div>
+      </section>
+      <section class="jp-band">
+        <img src="https://images.unsplash.com/photo-1624253321171-1be53e12f5f4?w=1800&q=75&auto=format&fit=crop" alt="" loading="lazy">
+        <div class="jp-band-in">
+          <span class="lb">써봄 재팬</span>
+          <h2>일본 여행 가는 김에,<br>체험단으로</h2>
+          <p>교토 다도부터 하코네 료칸까지. 여행 일정에 맞춰 신청하면 현지 예약은 써봄이 대신 잡아 드려요.</p>
+          <a class="btn" href="#/japan">일본 체험 전체보기</a>
+        </div>
+      </section>
+      <section class="sec">
+        <div class="sec-hd"><div><h2>지금 모집 중인 일본 체험<small id="jp-n"></small></h2><p>항공권만 있으면 됩니다</p></div>
+          <div class="arrows"><button data-arr="-1" aria-label="이전">‹</button><button data-arr="1" aria-label="다음">›</button></div></div>
+        <div class="row" id="row-jp">${skeleton(4)}</div>
+      </section>
+      <section class="sec">
+        <div class="sec-hd"><div><h2>새로 올라온 체험</h2></div><a class="more" href="#/list">전체보기 ›</a></div>
+        <div class="grid" id="grid-new">${skeleton(8)}</div>
+      </section>
+      <section class="sec">
+        <div class="sec-hd"><div><h2>집에서 받아보는 배송형</h2><p>방문 없이 택배로 받고, 써보고 리뷰</p></div><a class="more" href="#/list?type=배송형">더보기 ›</a></div>
+        <div class="row" id="row-ship">${skeleton(4)}</div>
+      </section>
+    </div>`;
+
+  $$('.quick [data-q]').forEach((b) => b.onclick = () => go(b.dataset.q === '기자단' ? '#/list?type=기자단' : `#/list?cat=${encodeURIComponent(b.dataset.q)}`));
+  startBanner();
+
+  const [dl, nw, ship, jp] = await Promise.all([
+    api('/api/campaigns?country=한국&sort=deadline'), api('/api/campaigns?country=한국&sort=new'),
+    api('/api/campaigns?country=한국&type=배송형&sort=deadline'), api('/api/campaigns?country=일본&sort=deadline')
+  ]);
+  if (!$('#row-dl')) return;
+  const soon = dl.campaigns.filter((c) => left(c.apply_end, dl.today) <= 3);
+  const dlList = (soon.length >= 4 ? soon : dl.campaigns).slice(0, 10);
+  $('#dl-n').textContent = soon.length ? `${soon.length}건` : '';
+  $('#row-dl').innerHTML = dlList.map((c) => card(c, dl.today)).join('');
+  $('#grid-new').innerHTML = nw.campaigns.slice(0, 8).map((c) => card(c, nw.today)).join('') || '<div class="empty"><b>모집 중인 캠페인이 없습니다</b></div>';
+  $('#row-ship').innerHTML = ship.campaigns.slice(0, 10).map((c) => card(c, ship.today)).join('');
+  $('#row-jp').innerHTML = jp.campaigns.slice(0, 10).map((c) => card(c, jp.today)).join('');
+  $('#jp-n').textContent = jp.campaigns.length ? `${jp.campaigns.length}건` : '';
+  reveal($app);
+  $$('[data-arr]').forEach((b) => b.onclick = () => {
+    const row = b.closest('.sec').querySelector('.row');
+    row.scrollBy({ left: Number(b.dataset.arr) * row.clientWidth * 0.75 });
+  });
+}
+
+function startBanner() {
+  const slides = $$('#banner .slide');
+  const pg = $('#bn-pg');
+  let i = 0;
+  let timer;
+  const show = (n) => {
+    i = (n + slides.length) % slides.length;
+    slides.forEach((s, k) => s.classList.toggle('on', k === i));
+    $('#bn-i').textContent = i + 1;
+    pg.classList.remove('run');
+    void pg.offsetWidth;
+    pg.classList.add('run');
+    clearTimeout(timer);
+    timer = setTimeout(() => show(i + 1), 5000);
+  };
+  $$('[data-bn]').forEach((b) => b.onclick = (e) => { e.preventDefault(); show(i + Number(b.dataset.bn)); });
+  const bn = $('#banner');
+  let sx = null;
+  bn.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; }, { passive: true });
+  bn.addEventListener('touchend', (e) => {
+    if (sx === null) return;
+    const dx = e.changedTouches[0].clientX - sx;
+    if (Math.abs(dx) > 40) show(i + (dx < 0 ? 1 : -1));
+    sx = null;
+  });
+  show(0);
+  state.cleanup.push(() => clearTimeout(timer));
+}
+
+// ───────── 목록 ─────────
+async function viewList() {
+  const p = hashParams();
+  const f = { cat: p.get('cat') || '', type: p.get('type') || '', channel: p.get('channel') || '', region: p.get('region') || '', sort: p.get('sort') || 'new', status: p.get('status') || 'open', q: p.get('q') || '' };
+  $('#hd-q').value = f.q;
+  let title = '전체 캠페인';
+  if (f.q) title = `‘${esc(f.q)}’ 검색 결과`;
+  else if (f.cat) title = `${esc(f.cat)} 체험`;
+  else if (f.type === '기자단') title = '기자단';
+  else if (f.sort === 'deadline') title = '마감 임박';
+  else if (f.type) title = `${esc(f.type)} 체험`;
+  const set = (k, v) => { const n = new URLSearchParams(p); if (v) n.set(k, v); else n.delete(k); go(`#/list?${n}`); };
+  $app.innerHTML = `<div class="wrap">
+    <div class="list-hd"><h1>${title}<span id="cnt"></span></h1></div>
+    <div class="fbar">
+      ${['', ...TYPES].map((t) => `<button class="pill ${f.type === t ? 'on' : ''}" data-t="${t}">${t || '전체'}</button>`).join('')}
+      <select id="f-ch" aria-label="채널"><option value="">채널 전체</option>${CHANNELS.map((c) => `<option ${f.channel === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
+      <select id="f-rg" aria-label="지역"><option value="">지역 전체</option>${REGIONS.map((r) => `<option ${f.region === r ? 'selected' : ''}>${r}</option>`).join('')}</select>
+      <select id="f-st" aria-label="모집 상태"><option value="open" ${f.status === 'open' ? 'selected' : ''}>모집중</option><option value="closed" ${f.status === 'closed' ? 'selected' : ''}>모집마감</option><option value="all" ${f.status === 'all' ? 'selected' : ''}>전체</option></select>
+      <select id="f-so" class="sortsel" aria-label="정렬"><option value="new" ${f.sort === 'new' ? 'selected' : ''}>최신순</option><option value="deadline" ${f.sort === 'deadline' ? 'selected' : ''}>마감임박순</option><option value="popular" ${f.sort === 'popular' ? 'selected' : ''}>신청많은순</option></select>
+    </div>
+    <div class="grid" id="grid">${skeleton(8)}</div></div>`;
+  $$('[data-t]').forEach((b) => b.onclick = () => set('type', b.dataset.t));
+  $('#f-ch').onchange = (e) => set('channel', e.target.value);
+  $('#f-rg').onchange = (e) => set('region', e.target.value);
+  $('#f-st').onchange = (e) => set('status', e.target.value === 'open' ? '' : e.target.value);
+  $('#f-so').onchange = (e) => set('sort', e.target.value === 'new' ? '' : e.target.value);
+
+  const qs = new URLSearchParams({ category: f.cat, type: f.type, channel: f.channel, region: f.region, sort: f.sort, status: f.status, q: f.q, country: f.q ? '' : '한국' });
+  const { campaigns, today } = await api('/api/campaigns?' + qs);
+  if (!$('#grid')) return;
+  $('#cnt').textContent = campaigns.length;
+  $('#grid').innerHTML = campaigns.map((c) => card(c, today)).join('')
+    || `<div class="empty"><b>조건에 맞는 캠페인이 없습니다</b>필터를 바꾸거나 다른 검색어로 찾아보세요.<br><a class="btn" href="#/list">전체 캠페인 보기</a></div>`;
+  reveal($app);
+}
+
+// ───────── 일본 체험단 ─────────
+async function viewJapan() {
+  const p = hashParams();
+  const f = { city: p.get('city') || '', cat: p.get('cat') || '', sort: p.get('sort') || 'deadline', status: p.get('status') || 'open' };
+  const set = (k, v) => { const n = new URLSearchParams(p); if (v) n.set(k, v); else n.delete(k); go(`#/japan?${n}`); };
+  const partner = SITE.email ? `<a class="btn btn-dark" href="mailto:${esc(SITE.email)}?subject=${encodeURIComponent('掲載のお問い合わせ')}">掲載のお問い合わせ</a>` : '';
+  $app.innerHTML = `<div class="wrap">
+    <section class="jp-hero">
+      <img src="https://images.unsplash.com/photo-1624253321171-1be53e12f5f4?w=1800&q=75&auto=format&fit=crop" alt="">
+      <div class="jp-hero-in">
+        <span class="lb">써봄 재팬</span>
+        <h1>일본 여행,<br>체험단으로 더 깊게</h1>
+        <p>교토·도쿄·오사카·후쿠오카 현지 업체가 한국 여행자를 기다려요.<br>예약은 써봄이 대신, 일본어 몰라도 괜찮아요.</p>
+      </div>
+    </section>
+    <ol class="jp-steps">
+      <li><b>여행 일정에 맞춰 신청</b><span>방문 예정일과 인원을 적어 주세요</span></li>
+      <li><b>선정되면 현지 예약 대행</b><span>써봄이 업체에 직접 예약해 드려요</span></li>
+      <li><b>여행 중 무료 체험</b><span>예약자 영문 이름만 말하면 끝</span></li>
+      <li><b>인스타·블로그 리뷰</b><span>방문 후 14일 이내 등록</span></li>
+    </ol>
+    <div class="list-hd"><h1>일본 체험<span id="cnt"></span></h1></div>
+    <div class="fbar">
+      ${['', ...JP_CITIES].map((c) => `<button class="pill ${f.city === c ? 'on' : ''}" data-city="${c}">${c || '전체 도시'}</button>`).join('')}
+      <span class="grow"></span>
+      <select id="j-cat" aria-label="종류"><option value="">종류 전체</option>${JP_CATS.map((c) => `<option ${f.cat === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
+      <select id="j-st" aria-label="모집 상태"><option value="open" ${f.status === 'open' ? 'selected' : ''}>모집중</option><option value="closed" ${f.status === 'closed' ? 'selected' : ''}>모집마감</option><option value="all" ${f.status === 'all' ? 'selected' : ''}>전체</option></select>
+      <select id="j-so" aria-label="정렬"><option value="deadline" ${f.sort === 'deadline' ? 'selected' : ''}>마감임박순</option><option value="new" ${f.sort === 'new' ? 'selected' : ''}>최신순</option><option value="popular" ${f.sort === 'popular' ? 'selected' : ''}>신청많은순</option></select>
+    </div>
+    <div class="grid" id="grid">${skeleton(8)}</div>
+    <section class="jp-partner">
+      <div><span class="lb">FOR JAPANESE BUSINESSES</span>
+        <h3>日本の飲食店・宿泊施設・体験施設の皆さまへ</h3>
+        <p>韓国のインフルエンサーがInstagram・NAVERブログで紹介し、韓国からのお客様をお連れします。</p></div>
+      ${partner}
+    </section>
+  </div>`;
+  $$('[data-city]').forEach((b) => b.onclick = () => set('city', b.dataset.city));
+  $('#j-cat').onchange = (e) => set('cat', e.target.value);
+  $('#j-st').onchange = (e) => set('status', e.target.value === 'open' ? '' : e.target.value);
+  $('#j-so').onchange = (e) => set('sort', e.target.value === 'deadline' ? '' : e.target.value);
+  const qs = new URLSearchParams({ country: '일본', region: f.city, category: f.cat, sort: f.sort, status: f.status });
+  const { campaigns, today } = await api('/api/campaigns?' + qs);
+  if (!$('#grid')) return;
+  $('#cnt').textContent = campaigns.length;
+  $('#grid').innerHTML = campaigns.map((c) => card(c, today)).join('')
+    || `<div class="empty"><b>이 도시는 아직 모집 중인 체험이 없습니다</b>다른 도시를 골라 보세요.<br><a class="btn" href="#/japan">전체 도시 보기</a></div>`;
+  reveal($app);
+}
+
+// ───────── 상세 ─────────
+async function viewDetail(id) {
+  $app.innerHTML = '<div class="wrap"><div class="dt-top"><div class="gal"><div class="gal-main sk"><div class="thumb" style="height:100%"></div></div></div><div></div></div></div>';
+  let data;
+  try { data = await api('/api/campaigns/' + id); } catch (e) {
+    $app.innerHTML = `<div class="wrap"><div class="empty"><b>${esc(e.message)}</b><a class="btn" href="#/">홈으로</a></div></div>`;
+    return;
+  }
+  const { campaign: c, mine, selected, today } = data;
+  const n = left(c.apply_end, today);
+  const open = n >= 0;
+  const ratio = c.recruit_count ? c.applicants / c.recruit_count : 0;
+  const imgs = [safeUrl(c.image), ...lines(c.detail_images).map(safeUrl)].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i);
+  const detailImgs = lines(c.detail_images).map(safeUrl).filter(Boolean);
+  const kws = String(c.keywords || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const visit = c.type === '방문형';
+  const jp = isJP(c);
+  const isAdmin = state.user?.role === 'admin';
+
+  // 진행 단계
+  let step = 0;
+  if (today > c.review_end) step = 3;
+  else if (today >= c.announce_date) step = 2;
+  else if (today > c.apply_end) step = 1;
+
+  let action;
+  if (isAdmin) action = `<a class="btn btn-dark btn-lg btn-block" href="#/admin/c/${c.id}">신청자 관리</a>`;
+  else if (mine) action = `<a class="btn btn-lg btn-block" href="#/my">내 체험에서 확인</a>`;
+  else if (open) action = `<button class="btn btn-pt btn-lg btn-block" data-apply>체험 신청하기</button>`;
+  else action = `<button class="btn btn-lg btn-block" disabled>모집이 마감되었습니다</button>`;
+  const myMsg = mine ? {
+    applied: `신청 완료 · 선정 발표는 ${mdLong(c.announce_date)}입니다`,
+    selected: `선정되었습니다! ${mdLong(c.review_end)}까지 리뷰를 등록해 주세요`,
+    reviewed: '리뷰 등록까지 완료된 캠페인입니다',
+    rejected: '아쉽게도 이번 캠페인에는 선정되지 않았습니다'
+  }[mine.status] : '';
+
+  $app.innerHTML = `<div class="wrap">
+    <div class="dt-top">
+      <div class="gal">
+        <div class="gal-main" id="gal-main">${imgs.length ? `<img src="${esc(imgs[0])}" alt="${esc(c.title)}">` : `<div class="thumb" style="height:100%"><div class="noimg">${esc(c.brand)}</div></div>`}</div>
+        ${imgs.length > 1 ? `<div class="gal-thumbs">${imgs.map((u, i) => `<button class="${i === 0 ? 'on' : ''}" data-gi="${i}"><img src="${esc(u.replace('w=1200', 'w=200'))}" alt=""></button>`).join('')}</div>` : ''}
+      </div>
+      <div class="dt-info">
+        <div class="tags">${jp ? '<span class="tag jp-tag"><i></i>일본</span>' : ''}<span class="tag pt">${esc(c.type)}</span><span class="tag">${chIcon(c.channel)} ${esc(c.channel)}</span><span class="tag">${esc(c.category)}</span>${c.region ? `<span class="tag">${esc(c.region)}</span>` : ''}</div>
+        <h1>${titleHTML(c)}</h1>
+        <div class="brandline">${esc(c.brand)}</div>
+        <div class="offer-box"><span>제공내역</span><b>${esc(c.offer)}</b></div>
+        <dl class="sched">
+          <dt>신청기간</dt><dd>~ ${md(c.apply_end)}${open ? `<em>${n === 0 ? '오늘 마감' : 'D-' + n}</em>` : ''}</dd>
+          <dt>선정발표</dt><dd>${md(c.announce_date)}</dd>
+          <dt>${jp ? '방문·리뷰' : '리뷰기간'}</dt><dd>${md(c.announce_date)} ~ ${md(c.review_end)}</dd>
+          <dt>모집인원</dt><dd>${c.recruit_count}명</dd>
+        </dl>
+        <div class="countdown ${open ? '' : 'closed'}"><span class="lbl">${open ? '모집 마감까지' : '모집 종료'}</span><span class="t" id="cd">${open ? '' : '다음 모집을 기다려 주세요'}</span></div>
+        <div class="apply-stat"><span>신청</span><b>${c.applicants}</b><span>/ ${c.recruit_count}명</span><span class="ratio">경쟁률 <strong>${ratio.toFixed(1)}</strong> : 1</span></div>
+        <div class="gauge"><i id="gauge"></i></div>
+        ${myMsg ? `<div class="my-state ${mine.status}">${myMsg}</div>` : ''}
+        <div class="cta" id="cta">
+          <button class="btn btn-icon btn-lg like-btn ${likes.has(c.id) ? 'on' : ''}" data-like="${c.id}" aria-label="찜하기">${HEART}</button>
+          <button class="btn btn-icon btn-lg" id="share" aria-label="링크 복사"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></button>
+          ${action}
+        </div>
+      </div>
+    </div>
+
+    <div class="dt-tabs"><nav id="dt-nav">
+      <button data-to="b-info" class="on">캠페인 정보</button><button data-to="b-mission">리뷰 미션</button>
+      ${detailImgs.length ? '<button data-to="b-imgs">상세 이미지</button>' : ''}<button data-to="b-notice">유의사항</button><span class="gnb-bar"></span></nav></div>
+
+    <div class="dt-body">
+      <section class="blk" id="b-info">
+        <h3>진행 일정</h3>
+        <div class="steps"><span class="prog" id="prog"></span>
+          ${[['체험단 신청', `~ ${md(c.apply_end)}`], ['선정 발표', md(c.announce_date)], [jp ? '일본 방문 & 리뷰' : '체험 & 리뷰', `~ ${md(c.review_end)}`], ['캠페인 종료', '']].map(([t, d], i) =>
+            `<div class="step ${i < step ? 'done' : i === step ? 'now' : ''}"><i></i><b>${t}</b><span>${d}</span></div>`).join('')}
+        </div>
+      </section>
+      <section class="blk">
+        <h3>캠페인 정보</h3>
+        <dl class="kv">
+          <dt>제공내역</dt><dd>${esc(c.offer)}</dd>
+          ${c.visit_days ? `<dt>${jp ? '체험 가능 기간' : visit ? '방문 가능 요일' : '진행 요일'}</dt><dd>${esc(c.visit_days)}</dd>` : ''}
+          ${c.visit_time ? `<dt>${jp ? '이용 시간' : visit ? '방문 가능 시간' : '진행 시간'}</dt><dd>${esc(c.visit_time)}</dd>` : ''}
+          ${c.reserve_info ? `<dt>${visit ? '예약 방법' : '수령 안내'}</dt><dd>${esc(c.reserve_info)}</dd>` : ''}
+          ${kws.length ? `<dt>검색 키워드</dt><dd><div class="kw-list">${kws.map((k) => `<button data-kw="${esc(k)}">${esc(k)}</button>`).join('')}</div><div class="m" style="font-size:13px;color:var(--ink3);margin-top:6px">누르면 복사됩니다. 제목·본문에 자연스럽게 넣어 주세요.</div></dd>` : ''}
+          ${c.address ? `<dt>방문 주소</dt><dd>${esc(c.address)} <button class="btn btn-sm mini" id="cp-addr">주소 복사</button>
+            <div class="map"><iframe loading="lazy" title="지도" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${encodeURIComponent(c.address)}&z=15&output=embed"></iframe></div>
+            <div class="map-links">${jp ? `<a class="btn btn-sm" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.address)}">구글 지도에서 열기</a>`
+              : `<a class="btn btn-sm" target="_blank" rel="noopener" href="https://map.naver.com/p/search/${encodeURIComponent(c.address)}">네이버 지도</a><a class="btn btn-sm" target="_blank" rel="noopener" href="https://map.kakao.com/?q=${encodeURIComponent(c.address)}">카카오맵</a>`}</div></dd>` : ''}
+        </dl>
+      </section>
+      ${jp ? `<section class="blk"><h3>일본 체험, 이렇게 진행돼요</h3>
+        <div class="jp-guide">
+          <div><b>현지 예약 대행</b><span>선정되면 방문 희망일을 받아 써봄이 업체에 직접 예약해요.</span></div>
+          <div><b>일본어 몰라도 OK</b><span>예약자 영문 이름만 말하면 돼요. 한국어 안내문도 드려요.</span></div>
+          <div><b>비용은 이것만</b><span>항공권·숙소(숙박 캠페인 제외)·현지 교통비는 본인 부담이에요.</span></div>
+          <div><b>방문 후 14일 이내 리뷰</b><span>인스타·블로그에 올리고 주소를 등록하면 끝.</span></div>
+        </div>
+        <p class="jp-yen">제공내역 금액은 현지 가격(엔화) 기준입니다.</p></section>` : ''}
+      ${c.intro ? `<section class="blk"><h3>${visit ? '업체 소개' : '제품 소개'}</h3><div class="intro">${esc(c.intro)}</div></section>` : ''}
+      <section class="blk" id="b-mission">
+        <h3>리뷰 미션</h3>
+        <ol class="mission">${lines(c.mission).map((m) => `<li>${esc(m)}</li>`).join('') || '<li>별도 미션 없음</li>'}</ol>
+        <div class="disclose"><p>리뷰 첫머리에 아래 문구를 꼭 넣어 주세요 (공정위 표시·광고 지침)</p><q>${DISCLOSE}</q><button class="btn btn-sm" id="cp-dis">문구 복사</button></div>
+      </section>
+      ${detailImgs.length ? `<section class="blk" id="b-imgs"><h3>상세 이미지</h3><div class="detail-imgs">${detailImgs.map((u) => `<img data-fade src="${esc(u)}" alt="" loading="lazy">`).join('')}</div></section>` : ''}
+      ${selected ? `<section class="blk"><h3>선정자 발표 <small style="color:var(--pt)">${selected.length}명</small></h3>${selected.length ? `<div class="winners">${selected.map((x) => `<span>${esc(x)}</span>`).join('')}</div>` : '<p class="intro">선정자를 정리하고 있습니다.</p>'}</section>` : ''}
+      <section class="blk" id="b-notice">
+        <h3>유의사항</h3>
+        <ul class="notice">${lines(c.notice).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+        <ul class="notice common">
+          <li>선정 후 연락 없이 리뷰를 등록하지 않으면 이후 캠페인 신청이 제한될 수 있습니다.</li>
+          <li>작성한 리뷰는 최소 6개월간 유지해 주세요. 광고주가 2차 활용할 수 있습니다.</li>
+          <li>선정 시 이름·연락처·SNS 주소가 진행을 위해 광고주에게 전달됩니다.</li>
+        </ul>
+      </section>
+    </div></div>`;
+
+  // 갤러리
+  $$('[data-gi]').forEach((b) => b.onclick = () => {
+    const img = $('#gal-main img');
+    $$('[data-gi]').forEach((x) => x.classList.toggle('on', x === b));
+    img.classList.add('out');
+    setTimeout(() => { img.src = imgs[Number(b.dataset.gi)]; img.onload = () => img.classList.remove('out'); }, 220);
+  });
+  // 카운트다운
+  if (open) {
+    const end = new Date(c.apply_end + 'T23:59:59');
+    const tick = () => {
+      const ms = Math.max(0, end - new Date());
+      const dd = Math.floor(ms / 86400000), hh = Math.floor(ms / 3600000) % 24, mm = Math.floor(ms / 60000) % 60, ss = Math.floor(ms / 1000) % 60;
+      const p2 = (x) => String(x).padStart(2, '0');
+      const el = $('#cd');
+      if (el) el.innerHTML = `${dd ? `${dd}<i>일</i>` : ''}${p2(hh)}<i>:</i>${p2(mm)}<i>:</i>${p2(ss)}`;
+    };
+    tick();
+    state.timers.push(setInterval(tick, 1000));
+  }
+  requestAnimationFrame(() => setTimeout(() => {
+    $('#gauge').style.width = `${Math.min(100, ratio * 100)}%`;
+    $('#prog').style.width = `${(step / 3) * 75}%`;
+  }, 150));
+  wireImgs($app);
+
+  // 버튼들
+  $('#share').onclick = () => copy(location.href, '링크를 복사했습니다');
+  $$('[data-kw]').forEach((b) => b.onclick = () => {
+    copy(b.dataset.kw, `‘${b.dataset.kw}’ 복사`);
+    b.classList.add('copied');
+    setTimeout(() => b.classList.remove('copied'), 900);
+  });
+  const cpa = $('#cp-addr');
+  if (cpa) cpa.onclick = () => copy(c.address, '주소를 복사했습니다');
+  $('#cp-dis').onclick = () => copy(DISCLOSE, '대가성 문구를 복사했습니다');
+  const doApply = () => { if (!state.user) { toast('로그인 후 신청할 수 있어요'); go('#/login?next=' + encodeURIComponent(`#/c/${c.id}`)); return; } openApply(c); };
+  $$('[data-apply]').forEach((b) => b.onclick = doApply);
+
+  // 탭 이동·현재 위치 표시
+  const nav = $('#dt-nav');
+  const tabs = $$('[data-to]', nav);
+  const setTab = (b) => { tabs.forEach((x) => x.classList.toggle('on', x === b)); moveBar(nav, b); };
+  setTab(tabs[0]);
+  tabs.forEach((b) => b.onclick = () => $('#' + b.dataset.to).scrollIntoView({ behavior: 'smooth' }));
+  const spy = () => {
+    let cur = tabs[0];
+    tabs.forEach((b) => { const s = $('#' + b.dataset.to); if (s && s.getBoundingClientRect().top < 200) cur = b; });
+    if (!cur.classList.contains('on')) setTab(cur);
+  };
+  window.addEventListener('scroll', spy, { passive: true });
+  state.cleanup.push(() => window.removeEventListener('scroll', spy));
+
+  // 따라오는 신청 바
+  const sc = $('#sticky-cta');
+  const dday = open ? (n === 0 ? '오늘 마감' : `D-${n}`) : '마감';
+  let btn;
+  if (isAdmin) btn = `<a class="btn btn-dark" href="#/admin/c/${c.id}">신청자 관리</a>`;
+  else if (mine) btn = `<a class="btn" href="#/my">${ST[mine.status]} · 내 체험</a>`;
+  else if (open) btn = '<button class="btn btn-pt" data-apply>신청하기</button>';
+  else btn = '<button class="btn" disabled>모집 마감</button>';
+  sc.innerHTML = `<div class="scta" id="scta"><div class="wrap">
+    ${imgs[0] ? `<img class="s-th" src="${esc(imgs[0].replace('w=1200', 'w=120'))}" alt="">` : ''}
+    <div class="s-tx"><b>${esc(c.title)}</b><span><em>${dday}</em> · 신청 ${c.applicants}/${c.recruit_count}명</span></div>
+    <button class="btn like-btn ${likes.has(c.id) ? 'on' : ''}" data-like="${c.id}" aria-label="찜하기">${HEART}</button>
+    ${btn}</div></div>`;
+  $$('[data-apply]', sc).forEach((b) => b.onclick = doApply);
+  const io = new IntersectionObserver(([en]) => $('#scta')?.classList.toggle('show', !en.isIntersecting && en.boundingClientRect.top < 0));
+  io.observe($('#cta'));
+  state.observers.push(io);
+}
+
+// ───────── 모달 ─────────
+function openModal(html, onMount) {
+  const root = $('#modal-root');
+  root.innerHTML = `<div class="mbg" id="mbg"><div class="modal">${html}</div></div>`;
+  const close = () => {
+    const bg = $('#mbg');
+    if (!bg) return;
+    bg.classList.add('closing');
+    setTimeout(() => { root.innerHTML = ''; }, 190);
+    document.removeEventListener('keydown', onKey);
+  };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  $('#mbg').addEventListener('mousedown', (e) => { if (e.target.id === 'mbg') close(); });
+  onMount?.($('.modal', root), close);
+  return close;
+}
+
+function openApply(c) {
+  const u = state.user;
+  const def = c.channel === '블로그' ? u.blog_url : c.channel === '인스타' ? u.insta_url : u.youtube_url;
+  openModal(`<form id="ap">
+    <h2>체험 신청</h2><p class="sub">${titleHTML(c)}</p>
+    <div class="fd"><label>활동할 ${esc(c.channel)} 주소</label><input name="sns_url" type="url" required placeholder="https://" value="${esc(def || '')}"></div>
+    <div class="fd"><label>연락처<small>선정 안내 문자를 받을 번호</small></label><input name="phone" type="tel" required placeholder="010-0000-0000" value="${esc(u.phone || '')}"></div>
+    ${isJP(c) ? `<div class="grid2">
+      <div class="fd"><label>일본 방문 예정일</label><input name="trip_start" type="date" required min="${esc(c.announce_date)}" max="${esc(c.review_end)}"></div>
+      <div class="fd"><label>귀국 예정일</label><input name="trip_end" type="date" required min="${esc(c.announce_date)}" max="${esc(c.review_end)}"></div></div>
+      <div class="grid2">
+      <div class="fd"><label>방문 인원</label><select name="party"><option value="1">1명</option><option value="2" selected>2명 (동반 1명)</option></select></div>
+      <div class="fd"><label>예약자 영문 이름<small>여권과 같게</small></label><input name="eng_name" required placeholder="HONG GILDONG" style="text-transform:uppercase" pattern="[A-Za-z ]{2,60}"></div></div>
+      <div class="hint-box">항공권을 아직 안 샀다면 선정 발표(${mdLong(c.announce_date)}) 이후에 사는 걸 추천해요.</div>` : ''}
+    ${c.type === '배송형' ? `<div class="fd"><label>받는 주소</label><input name="address" required placeholder="도로명 주소 + 상세 주소" value="${esc(u.address || '')}"></div>` : ''}
+    <div class="fd"><label>신청 한마디<small>선택</small></label><textarea name="message" maxlength="1000" placeholder="자주 다루는 주제, 이 캠페인과 잘 맞는 이유를 적어 주면 선정에 도움이 됩니다."></textarea></div>
+    <label class="chk"><input type="checkbox" name="agree"> ${isJP(c) ? '항공·교통비는 본인 부담이며, 예약 확정 후 노쇼 시 이용이 제한되는 것을 확인했습니다. ' : ''}리뷰 미션과 유의사항을 확인했고, 선정 시 ${mdLong(c.review_end)}까지 리뷰를 등록하겠습니다.</label>
+    <div class="err"></div>
+    <div class="modal-acts"><button type="button" class="btn btn-lg" data-x>취소</button><button class="btn btn-pt btn-lg">신청하기</button></div>
+  </form>`, (m, close) => {
+    $('[data-x]', m).onclick = close;
+    $('#ap', m).onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = Object.fromEntries(new FormData(e.target));
+      fd.agree = !!fd.agree;
+      const btn = $('.btn-pt', m);
+      btn.disabled = true;
+      try {
+        await api(`/api/campaigns/${c.id}/apply`, { method: 'POST', body: fd });
+        if (fd.phone) state.user.phone = fd.phone;
+        if (fd.address) state.user.address = fd.address;
+        m.innerHTML = `<div class="done"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="34"/><path d="M25 41l10 10 20-21"/></svg>
+          <h2>신청 완료</h2><p>선정 발표는 <b>${mdLong(c.announce_date)}</b>입니다.<br>${isJP(c) ? '선정되면 방문 희망일을 확인해 현지 예약을 잡아 드려요.' : '선정되면 문자로 알려드릴게요.'}</p>
+          <div class="modal-acts"><a class="btn btn-lg" href="#/my">신청 내역</a><button class="btn btn-dark btn-lg" data-x>확인</button></div></div>`;
+        $('[data-x]', m).onclick = () => { close(); viewDetail(c.id); };
+      } catch (err) {
+        btn.disabled = false;
+        $('.err', m).textContent = err.message;
+        const f = $('.fd', m);
+        f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake');
+      }
+    };
+  });
+}
+
+// ───────── 로그인 · 가입 ─────────
+function nextHash() {
+  const n = hashParams().get('next') || '#/';
+  return n.startsWith('#/') && !/^#\/(login|signup)/.test(n) ? n : '#/';
+}
+function viewLogin() {
+  $app.innerHTML = `<div class="wrap"><form class="auth" id="f">
+    <h1>로그인</h1>
+    <div class="fd"><label>이메일</label><input name="email" type="email" required autocomplete="email"></div>
+    <div class="fd"><label>비밀번호</label><input name="password" type="password" required autocomplete="current-password"></div>
+    <div class="err"></div>
+    <button class="btn btn-dark btn-lg btn-block">로그인</button>
+    <div class="alt">아직 회원이 아니신가요? <a href="#/signup${location.hash.includes('next=') ? '?next=' + encodeURIComponent(nextHash()) : ''}">회원가입</a></div>
+  </form></div>`;
+  $('#f').onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await api('/api/login', { method: 'POST', body: Object.fromEntries(new FormData(e.target)) });
+      await loadMe();
+      toast(`${state.user.name}님 환영합니다`);
+      go(state.user.role === 'admin' && nextHash() === '#/' ? '#/admin' : nextHash());
+    } catch (err) {
+      $('.err', e.target).textContent = err.message;
+      const f = $('.fd', e.target); f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake');
+    }
+  };
+}
+
+function viewSignup() {
+  $app.innerHTML = `<div class="wrap"><form class="auth" id="f">
+    <h1>회원가입</h1>
+    <div class="fd"><label>이메일</label><input name="email" type="email" required autocomplete="email"></div>
+    <div class="fd"><label>비밀번호<small>8자 이상</small></label><input name="password" type="password" minlength="8" required autocomplete="new-password"></div>
+    <div class="fd"><label>이름(닉네임)</label><input name="name" required maxlength="30"></div>
+    <div class="fd"><label>휴대폰 번호<small>선정 안내용</small></label><input name="phone" type="tel" placeholder="010-0000-0000"></div>
+    <div class="fd"><label>블로그</label><input name="blog_url" type="url" placeholder="https://blog.naver.com/아이디"></div>
+    <div class="fd"><label>인스타그램</label><input name="insta_url" type="url" placeholder="https://instagram.com/아이디"></div>
+    <div class="fd"><label>유튜브</label><input name="youtube_url" type="url" placeholder="https://youtube.com/@채널"><div class="hint">SNS는 하나 이상 입력해 주세요. 나중에 내 정보에서 바꿀 수 있습니다.</div></div>
+    <div class="agree">
+      <label class="all"><input type="checkbox" id="ag-all"> 전체 동의</label>
+      <label><input type="checkbox" name="agree_terms" class="ag"> [필수] 이용약관 동의 <a href="#" data-doc="terms">보기</a></label>
+      <label><input type="checkbox" name="agree_privacy" class="ag"> [필수] 개인정보 수집·이용 동의 <a href="#" data-doc="privacy">보기</a></label>
+    </div>
+    <div class="err"></div>
+    <button class="btn btn-dark btn-lg btn-block">가입하기</button>
+    <div class="alt">이미 회원이신가요? <a href="#/login">로그인</a></div>
+  </form></div>`;
+  const all = $('#ag-all');
+  const ags = $$('.ag');
+  all.onchange = () => ags.forEach((a) => { a.checked = all.checked; });
+  ags.forEach((a) => a.onchange = () => { all.checked = ags.every((x) => x.checked); });
+  $$('[data-doc]').forEach((a) => a.onclick = (e) => {
+    e.preventDefault();
+    openModal(`<div class="doc" style="margin:0">${DOCS[a.dataset.doc]()}</div><div class="modal-acts"><button class="btn btn-dark btn-lg" data-x>확인</button></div>`,
+      (m, close) => { $('[data-x]', m).onclick = close; });
+  });
+  $('#f').onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = Object.fromEntries(new FormData(e.target));
+    fd.agree_terms = !!fd.agree_terms;
+    fd.agree_privacy = !!fd.agree_privacy;
+    try {
+      await api('/api/signup', { method: 'POST', body: fd });
+      await loadMe();
+      toast('가입이 완료되었습니다');
+      go(nextHash());
+    } catch (err) { $('.err', e.target).textContent = err.message; }
+  };
+}
+
+// ───────── 내 체험 ─────────
+async function viewMy() {
+  const tab = hashParams().get('tab') || 'all';
+  if (tab !== 'like' && !state.user) { go('#/login?next=' + encodeURIComponent('#/my')); return; }
+  let apps = [];
+  let today = '';
+  if (state.user && state.user.role !== 'admin') ({ applications: apps, today } = await api('/api/my/applications'));
+  const count = (s) => apps.filter((a) => (s === 'all' ? true : a.status === s)).length;
+  const TABS = state.user && state.user.role !== 'admin'
+    ? [['all', '전체', count('all')], ['applied', '신청중', count('applied')], ['selected', '선정', count('selected')], ['reviewed', '리뷰완료', count('reviewed')], ['rejected', '미선정', count('rejected')], ['like', '찜', likes.get().length], ['profile', '내 정보']]
+    : [['like', '찜', likes.get().length]];
+  $app.innerHTML = `<div class="wrap">
+    <div class="pg-hd"><div><h1>${state.user ? '내 체험' : '찜한 캠페인'}</h1>${state.user ? `<p>${esc(state.user.name)}님</p>` : '<p>찜 목록은 이 기기에 저장됩니다</p>'}</div></div>
+    <div class="tabs" id="my-tabs">${TABS.map(([k, l, n]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${l}${n !== undefined ? `<em>${n}</em>` : ''}</button>`).join('')}<span class="gnb-bar"></span></div>
+    <div id="my-body"></div></div>`;
+  $$('[data-tab]').forEach((b) => b.onclick = () => go(`#/my?tab=${b.dataset.tab}`));
+  moveBar($('#my-tabs'), $('#my-tabs .on'));
+  const body = $('#my-body');
+
+  if (tab === 'like') {
+    const ids = likes.get();
+    if (!ids.length) { body.innerHTML = '<div class="empty"><b>찜한 캠페인이 없습니다</b>마음에 드는 캠페인의 하트를 눌러 보세요.<br><a class="btn" href="#/">캠페인 둘러보기</a></div>'; return; }
+    const r = await api(`/api/campaigns?status=all&ids=${ids.join(',')}`);
+    body.innerHTML = `<div class="grid" style="margin-bottom:90px">${r.campaigns.map((c) => card(c, r.today)).join('')}</div>`;
+    reveal(body);
+    return;
+  }
+  if (tab === 'profile') return myProfile(body);
+
+  const list = apps.filter((a) => tab === 'all' || a.status === tab);
+  if (!list.length) {
+    body.innerHTML = `<div class="empty"><b>${tab === 'all' ? '아직 신청한 체험이 없습니다' : '해당하는 내역이 없습니다'}</b>마감 임박 캠페인부터 둘러보세요.<br><a class="btn" href="#/list?sort=deadline">마감 임박 보기</a></div>`;
+    return;
+  }
+  body.innerHTML = `<div class="mylist">${list.map((a, i) => {
+    let extra = '';
+    if (a.status === 'selected') extra = `<form class="rv-form" data-id="${a.id}"><input name="review_url" type="url" required placeholder="등록한 리뷰 주소 붙여넣기"><button class="btn btn-pt btn-sm" style="height:36px">리뷰 등록</button></form>`;
+    if (a.status === 'reviewed') extra = `<div class="dates" style="margin-top:6px">리뷰 · <a style="color:var(--pt-d);font-weight:600" href="${esc(safeUrl(a.review_url))}" target="_blank" rel="noopener noreferrer">${esc(a.review_url)}</a></div>`;
+    const canCancel = a.status === 'applied' && a.apply_end >= today;
+    return `<div class="myrow" style="animation-delay:${i * 50}ms">
+      <a class="thumb" href="#/c/${a.campaign_id}">${safeUrl(a.image) ? `<img data-fade src="${esc(safeUrl(a.image).replace('w=1200', 'w=200'))}" alt="">` : `<div class="noimg" style="font-size:13px">${esc(a.brand)}</div>`}</a>
+      <div>${statusTag(a.status)}
+        <h4><a href="#/c/${a.campaign_id}">${esc(a.title)}</a></h4>
+        ${a.trip_start ? `<div class="dates">일본 방문 ${md(a.trip_start)} ~ ${md(a.trip_end)} · ${a.party}명</div>` : ''}
+        <div class="dates">발표 ${md(a.announce_date)} · 리뷰 마감 ${md(a.review_end)}${a.status === 'selected' ? ` <b style="color:var(--pt)">(D-${Math.max(0, left(a.review_end, today))})</b>` : ''}</div>
+        ${extra}</div>
+      <div class="acts">${canCancel ? `<button class="btn btn-sm danger" data-cancel="${a.id}">신청 취소</button>` : ''}</div></div>`;
+  }).join('')}</div>`;
+  wireImgs(body);
+  $$('[data-cancel]', body).forEach((b) => b.onclick = async () => {
+    if (!confirm('신청을 취소할까요?')) return;
+    try { await api('/api/my/applications/' + b.dataset.cancel, { method: 'DELETE' }); toast('신청을 취소했습니다'); viewMy(); } catch (err) { toast(err.message); }
+  });
+  $$('.rv-form', body).forEach((f) => f.onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await api(`/api/my/applications/${f.dataset.id}/review`, { method: 'POST', body: { review_url: new FormData(f).get('review_url') } });
+      toast('리뷰가 등록되었습니다');
+      viewMy();
+    } catch (err) { toast(err.message); }
+  });
+}
+
+function myProfile(body) {
+  const u = state.user;
+  body.innerHTML = `<form class="panel" id="pf" style="max-width:600px">
+    <div class="fd"><label>이메일</label><input value="${esc(u.email)}" disabled></div>
+    <div class="fd"><label>이름(닉네임)</label><input name="name" value="${esc(u.name)}" required></div>
+    <div class="fd"><label>휴대폰 번호</label><input name="phone" value="${esc(u.phone)}"></div>
+    <div class="fd"><label>배송 주소<small>배송형 체험 수령지</small></label><input name="address" value="${esc(u.address)}"></div>
+    <div class="fd"><label>블로그</label><input name="blog_url" type="url" value="${esc(u.blog_url)}"></div>
+    <div class="fd"><label>인스타그램</label><input name="insta_url" type="url" value="${esc(u.insta_url)}"></div>
+    <div class="fd"><label>유튜브</label><input name="youtube_url" type="url" value="${esc(u.youtube_url)}"></div>
+    <div class="err"></div>
+    <div class="acts-row"><button class="btn btn-dark">저장</button><button type="button" class="btn danger" id="bye" style="margin-left:auto">회원 탈퇴</button></div></form>`;
+  $('#pf').onsubmit = async (e) => {
+    e.preventDefault();
+    try { await api('/api/me', { method: 'PUT', body: Object.fromEntries(new FormData(e.target)) }); await loadMe(); toast('저장되었습니다'); }
+    catch (err) { $('.err', e.target).textContent = err.message; }
+  };
+  $('#bye').onclick = () => openModal(`<form id="byef"><h2>회원 탈퇴</h2><p class="sub">신청 내역과 회원 정보가 모두 삭제되며 되돌릴 수 없습니다.</p>
+    <div class="fd"><label>비밀번호 확인</label><input name="password" type="password" required></div><div class="err"></div>
+    <div class="modal-acts"><button type="button" class="btn btn-lg" data-x>취소</button><button class="btn btn-lg danger">탈퇴하기</button></div></form>`, (m, close) => {
+    $('[data-x]', m).onclick = close;
+    $('#byef', m).onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        await api('/api/me', { method: 'DELETE', body: Object.fromEntries(new FormData(e.target)) });
+        close(); state.user = null; renderUser(); toast('탈퇴 처리되었습니다'); go('#/');
+      } catch (err) { $('.err', m).textContent = err.message; }
+    };
+  });
+}
+
+// ───────── 관리자 ─────────
+function guardAdmin() {
+  if (!state.user) { go('#/login?next=' + encodeURIComponent(location.hash)); return true; }
+  if (state.user.role !== 'admin') { toast('관리자 전용 메뉴입니다'); go('#/'); return true; }
+  return false;
+}
+async function viewAdmin() {
+  if (guardAdmin()) return;
+  const [s, { campaigns, today }] = await Promise.all([api('/api/admin/stats'), api('/api/admin/campaigns')]);
+  $app.innerHTML = `<div class="wrap">
+    <div class="pg-hd"><div><h1>관리자</h1><p>캠페인 등록과 신청자 선정</p></div><a href="#/admin/new" class="btn btn-pt">캠페인 등록</a></div>
+    <div class="stats">${[['가입 회원', s.users], ['모집중 캠페인', s.open], ['누적 신청', s.applications], ['리뷰 대기', s.pendingReviews], ['리뷰 완료', s.reviews]]
+      .map(([k, v]) => `<div class="stat"><span>${k}</span><b data-count="${v}">0</b></div>`).join('')}</div>
+    <div class="tbl"><table><thead><tr><th>캠페인</th><th>유형</th><th>모집 마감</th><th>신청</th><th>선정</th><th>리뷰</th><th></th></tr></thead>
+    <tbody>${campaigns.map((c) => `<tr>
+      <td><a href="#/admin/c/${c.id}"><b>${esc(c.title)}</b></a><div class="m">${c.country === '일본' ? '<b style="color:#D7263D">일본</b> · ' : ''}${esc(c.brand)} · ${esc(c.category)}${c.hidden ? ' · <b>숨김</b>' : ''}</div></td>
+      <td>${esc(c.type)}<div class="m">${esc(c.channel)}</div></td>
+      <td>${md(c.apply_end)}<div class="m">${c.apply_end < today ? '마감' : left(c.apply_end, today) === 0 ? '오늘 마감' : 'D-' + left(c.apply_end, today)}</div></td>
+      <td><b>${c.applicants}</b></td><td>${c.selected} / ${c.recruit_count}</td><td>${c.reviewed}</td>
+      <td><div class="acts-row"><a class="btn btn-sm btn-dark" href="#/admin/c/${c.id}">신청자</a><a class="btn btn-sm" href="#/admin/edit/${c.id}">수정</a><a class="btn btn-sm" href="#/c/${c.id}">보기</a></div></td></tr>`).join('')}</tbody></table></div></div>`;
+  $$('[data-count]').forEach((el) => {
+    const to = Number(el.dataset.count);
+    const t0 = performance.now();
+    const step = (t) => { const k = Math.min(1, (t - t0) / 700); el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+}
+
+async function viewAdminApplicants(id) {
+  if (guardAdmin()) return;
+  const { campaign: c, applications } = await api(`/api/admin/campaigns/${id}/applications`);
+  const sel = applications.filter((a) => a.status === 'selected' || a.status === 'reviewed').length;
+  $app.innerHTML = `<div class="wrap">
+    <div class="pg-hd"><div><h1>${esc(c.title)}</h1><p>신청 ${applications.length}명 · 선정 <b style="color:var(--pt)">${sel}</b>/${c.recruit_count}명 · 발표 ${mdLong(c.announce_date)}</p></div>
+    <div class="acts-row"><a class="btn" href="#/admin">목록</a><a class="btn" href="#/c/${c.id}">캠페인 보기</a><a class="btn btn-dark" href="#/admin/edit/${c.id}">수정</a></div></div>
+    <div class="tbl">${applications.length ? `<table><thead><tr><th>신청자</th><th>활동 채널</th><th>한마디</th><th>상태</th><th>리뷰</th><th>처리</th></tr></thead>
+      <tbody>${applications.map((a) => `<tr>
+        <td><b>${esc(a.name)}</b><div class="m">${esc(a.email)}${a.phone ? ` · ${esc(a.phone)}` : ''}</div>${c.type === '배송형' && a.address ? `<div class="m">${esc(a.address)}</div>` : ''}${a.trip_start ? `<div class="m"><b>방문 ${md(a.trip_start)}~${md(a.trip_end)} · ${a.party}명 · ${esc(a.eng_name)}</b></div>` : ''}<div class="m">리뷰 완료 ${a.done_reviews}건</div></td>
+        <td><a class="lk" href="${esc(safeUrl(a.sns_url))}" target="_blank" rel="noopener noreferrer">${esc(a.sns_url)}</a></td>
+        <td style="max-width:260px"><span class="m">${esc(a.message) || '-'}</span></td>
+        <td>${statusTag(a.status)}</td>
+        <td>${a.review_url ? `<a class="lk" href="${esc(safeUrl(a.review_url))}" target="_blank" rel="noopener noreferrer">리뷰 보기</a>` : '<span class="m">-</span>'}</td>
+        <td><div class="acts-row">
+          ${a.status !== 'selected' && a.status !== 'reviewed' ? `<button class="btn btn-sm btn-pt" data-st="selected" data-id="${a.id}">선정</button>` : ''}
+          ${a.status !== 'rejected' ? `<button class="btn btn-sm" data-st="rejected" data-id="${a.id}">미선정</button>` : ''}
+          ${a.status !== 'applied' ? `<button class="btn btn-sm" data-st="applied" data-id="${a.id}">되돌리기</button>` : ''}</div></td></tr>`).join('')}</tbody></table>`
+      : '<div class="empty"><b>아직 신청자가 없습니다</b></div>'}</div></div>`;
+  $$('[data-st]').forEach((b) => b.onclick = async () => {
+    try { await api('/api/admin/applications/' + b.dataset.id, { method: 'PUT', body: { status: b.dataset.st } }); toast('변경되었습니다'); viewAdminApplicants(id); }
+    catch (err) { toast(err.message); }
+  });
+}
+
+async function viewAdminForm(id) {
+  if (guardAdmin()) return;
+  let c = { category: '맛집', type: '방문형', channel: '블로그', recruit_count: 5, notice: '' };
+  if (id) c = (await api(`/api/admin/campaigns/${id}/applications`)).campaign;
+  const opt = (list, v) => list.map((x) => `<option ${x === v ? 'selected' : ''}>${x}</option>`).join('');
+  $app.innerHTML = `<div class="wrap">
+    <div class="pg-hd"><div><h1>${id ? '캠페인 수정' : '캠페인 등록'}</h1></div><a class="btn" href="#/admin">목록</a></div>
+    <form class="panel" id="cf">
+      <h3>기본 정보</h3>
+      <div class="grid2">
+        <div class="fd full"><label>캠페인명<small>목록에 [지역]과 함께 표시</small></label><input name="title" required maxlength="80" value="${esc(c.title)}" placeholder="예) 오늘의 브런치"></div>
+        <div class="fd"><label>업체·브랜드명</label><input name="brand" required maxlength="40" value="${esc(c.brand)}"></div>
+        <div class="fd"><label>국가</label><select name="country">${opt(['한국', '일본'], c.country || '한국')}</select></div>
+        <div class="fd"><label>카테고리<small>일본은 맛집·숙박·체험</small></label><select name="category">${opt(ALL_CATS, c.category)}</select></div>
+        <div class="fd"><label>유형</label><select name="type">${opt(TYPES, c.type)}</select></div>
+        <div class="fd"><label>채널</label><select name="channel">${opt(CHANNELS, c.channel)}</select></div>
+        <div class="fd full"><label>제공내역</label><input name="offer" required maxlength="300" value="${esc(c.offer)}" placeholder="예) 브런치 2인 세트 (5만원 상당)"></div>
+        <div class="fd"><label>모집 인원</label><input name="recruit_count" type="number" min="1" max="999" required value="${esc(c.recruit_count)}"></div>
+        <div class="fd"><label>검색 키워드<small>쉼표로 구분</small></label><input name="keywords" value="${esc(c.keywords)}" placeholder="성수맛집, 성수브런치"></div>
+      </div>
+      <h3>일정</h3>
+      <div class="grid2">
+        <div class="fd"><label>모집 마감일</label><input name="apply_end" type="date" required value="${esc(c.apply_end)}"></div>
+        <div class="fd"><label>선정 발표일</label><input name="announce_date" type="date" required value="${esc(c.announce_date)}"></div>
+        <div class="fd"><label>리뷰 마감일</label><input name="review_end" type="date" required value="${esc(c.review_end)}"></div>
+      </div>
+      <h3>방문·수령 정보</h3>
+      <div class="grid2">
+        <div class="fd"><label>지역<small>예) 서울 성동 / 교토 기온</small></label><input name="region" value="${esc(c.region)}"></div>
+        <div class="fd"><label>방문 주소<small>지도에 표시</small></label><input name="address" value="${esc(c.address)}"></div>
+        <div class="fd"><label>가능 요일·기간</label><input name="visit_days" value="${esc(c.visit_days)}" placeholder="화~금 (월 휴무) / 선정 후 ~ 2개월"></div>
+        <div class="fd"><label>가능 시간</label><input name="visit_time" value="${esc(c.visit_time)}" placeholder="11:00 ~ 20:00"></div>
+        <div class="fd full"><label>예약·수령 방법</label><textarea name="reserve_info" placeholder="선정 후 안내 번호로 문자 예약">${esc(c.reserve_info)}</textarea></div>
+      </div>
+      <h3>상세 내용</h3>
+      <div class="fd"><label>업체·제품 소개</label><textarea name="intro" style="min-height:140px">${esc(c.intro)}</textarea></div>
+      <div class="fd"><label>리뷰 미션<small>한 줄에 하나씩</small></label><textarea name="mission" style="min-height:140px">${esc(c.mission)}</textarea></div>
+      <div class="fd"><label>유의사항<small>한 줄에 하나씩</small></label><textarea name="notice">${esc(c.notice)}</textarea></div>
+      <h3>이미지</h3>
+      <div class="fd"><label>대표 이미지<small>정사각형 권장 · 5MB 이하</small></label><div class="img-pick" id="pick-main"></div></div>
+      <div class="fd"><label>상세 이미지<small>위에서부터 순서대로 길게 이어서 보여집니다 · 최대 20장</small></label><div class="img-pick" id="pick-detail"></div></div>
+      <input type="hidden" name="image" value="${esc(c.image)}"><input type="hidden" name="detail_images" value="${esc(c.detail_images)}">
+      <label class="chk"><input type="checkbox" name="hidden" ${c.hidden ? 'checked' : ''}> 목록에서 숨기기</label>
+      <div class="err"></div>
+      <div class="acts-row"><button class="btn btn-pt btn-lg">${id ? '저장' : '등록'}</button>${id ? '<button type="button" class="btn btn-lg danger" id="del" style="margin-left:auto">캠페인 삭제</button>' : ''}</div>
+    </form></div>`;
+  const form = $('#cf');
+  const F = form.elements;
+  const upload = async (file) => { const fd = new FormData(); fd.append('image', file); return (await api('/api/admin/upload', { method: 'POST', body: fd })).url; };
+  const drawPicks = () => {
+    const main = F.image.value;
+    $('#pick-main').innerHTML = `${main ? `<div class="pv"><img src="${esc(safeUrl(main))}" alt=""><button type="button" data-rm-main>×</button></div>` : ''}
+      <label class="upl">${main ? '변경' : '+ 사진'}<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-up-main></label>`;
+    const ds = lines(F.detail_images.value);
+    $('#pick-detail').innerHTML = ds.map((u, i) => `<div class="pv"><img src="${esc(safeUrl(u))}" alt=""><button type="button" data-rm="${i}">×</button></div>`).join('')
+      + '<label class="upl">+ 사진<input type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" data-up-detail></label>';
+    $('[data-rm-main]', form)?.addEventListener('click', () => { F.image.value = ''; drawPicks(); });
+    $$('[data-rm]', form).forEach((b) => b.onclick = () => { const l = lines(F.detail_images.value); l.splice(Number(b.dataset.rm), 1); F.detail_images.value = l.join('\n'); drawPicks(); });
+    $('[data-up-main]', form).onchange = async (e) => {
+      if (!e.target.files[0]) return;
+      try { F.image.value = await upload(e.target.files[0]); drawPicks(); toast('업로드 완료'); } catch (err) { toast(err.message); }
+    };
+    $('[data-up-detail]', form).onchange = async (e) => {
+      const l = lines(F.detail_images.value);
+      for (const file of e.target.files) {
+        try { l.push(await upload(file)); } catch (err) { toast(err.message); }
+      }
+      F.detail_images.value = l.slice(0, 20).join('\n');
+      drawPicks();
+    };
+  };
+  drawPicks();
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const body = Object.fromEntries(new FormData(form));
+    body.hidden = F.hidden.checked;
+    try {
+      const r = await api(id ? `/api/admin/campaigns/${id}` : '/api/admin/campaigns', { method: id ? 'PUT' : 'POST', body });
+      toast(id ? '저장되었습니다' : '캠페인이 등록되었습니다');
+      go(`#/c/${id || r.id}`);
+    } catch (err) { $('.err', form).textContent = err.message; }
+  };
+  const del = $('#del');
+  if (del) del.onclick = async () => {
+    if (!confirm('이 캠페인과 신청 내역이 모두 삭제됩니다. 되돌릴 수 없습니다. 삭제할까요?')) return;
+    await api(`/api/admin/campaigns/${id}`, { method: 'DELETE' });
+    toast('삭제되었습니다');
+    go('#/admin');
+  };
+}
+
+// ───────── 약관·안내 ─────────
+const DOCS = {
+  terms: () => `<h1>이용약관</h1><div class="date">시행일 ${SITE.termsDate}</div>
+    <h2>제1조 (목적)</h2><p>이 약관은 써봄(이하 "회사")이 제공하는 체험단 중개 서비스(이하 "서비스")의 이용 조건과 절차, 회사와 회원의 권리·의무를 정합니다.</p>
+    <h2>제2조 (서비스 내용)</h2><p>회사는 광고주가 등록한 체험 캠페인을 회원에게 소개하고, 회원의 신청을 광고주에게 전달하며, 선정·리뷰 등록 과정을 관리합니다. 제공 내역과 체험 진행은 각 광고주의 책임하에 이루어집니다.</p>
+    <h2>제3조 (회원의 의무)</h2><ol><li>회원은 선정된 캠페인의 리뷰 미션을 리뷰 마감일까지 이행해야 합니다.</li><li>리뷰에는 대가를 받았다는 사실을 공정거래위원회 「추천·보증 등에 관한 표시·광고 심사지침」에 따라 명확히 밝혀야 합니다.</li><li>타인의 SNS 계정을 도용하거나 허위 정보로 신청해서는 안 됩니다.</li></ol>
+    <h2>제4조 (이용 제한)</h2><p>선정 후 정당한 사유 없이 리뷰를 등록하지 않거나, 제공받은 제품·서비스를 되파는 등 부정 이용이 확인되면 회사는 신청 제한 또는 이용 정지를 할 수 있습니다.</p>
+    <h2>제5조 (콘텐츠 활용)</h2><p>회원이 작성한 리뷰는 회원에게 저작권이 있으며, 광고주는 캠페인 홍보 목적에 한해 출처를 밝히고 활용할 수 있습니다.</p>
+    <h2>제6조 (탈퇴)</h2><p>회원은 언제든지 내 정보 화면에서 탈퇴할 수 있으며, 탈퇴 시 회원 정보와 신청 내역은 즉시 삭제됩니다.</p>`,
+  privacy: () => `<h1>개인정보처리방침</h1><div class="date">시행일 ${SITE.termsDate}</div>
+    <h2>1. 수집하는 항목과 목적</h2><table><thead><tr><th>항목</th><th>목적</th></tr></thead><tbody>
+      <tr><td>이메일, 비밀번호, 이름(닉네임)</td><td>회원 식별, 로그인</td></tr>
+      <tr><td>휴대폰 번호</td><td>선정 결과 및 체험 진행 안내</td></tr>
+      <tr><td>블로그·인스타그램·유튜브 주소</td><td>캠페인 신청 심사, 리뷰 확인</td></tr>
+      <tr><td>배송 주소</td><td>배송형 캠페인 제품 발송</td></tr></tbody></table>
+    <h2>2. 보유 기간</h2><p>회원 탈퇴 시 즉시 파기합니다. 단, 관계 법령에 따라 보존해야 하는 정보는 해당 기간 동안 보관합니다.</p>
+    <h2>3. 제3자 제공</h2><p>캠페인에 <b>선정된 경우에 한해</b> 체험 진행을 위해 해당 캠페인 광고주에게 이름, 휴대폰 번호, SNS 주소(배송형은 배송 주소 포함)를 제공합니다. 광고주는 캠페인 종료 후 지체 없이 파기해야 합니다.</p>
+    <h2>4. 이용자의 권리</h2><p>회원은 내 정보 화면에서 언제든 정보를 조회·수정하거나 탈퇴할 수 있습니다.</p>
+    <h2>5. 개인정보 보호책임자</h2><p>${SITE.privacyOfficer ? esc(SITE.privacyOfficer) : '(운영자 정보 입력 필요)'} ${SITE.email ? ' · ' + esc(SITE.email) : ''}</p>`,
+  guide: () => `<h1>체험단 이용 안내</h1><div class="date">처음 이용하시나요?</div>
+    <h2>1. 신청</h2><p>원하는 캠페인에서 활동할 SNS 주소와 연락처를 적어 신청합니다. 신청 한마디를 구체적으로 쓰면 선정 확률이 올라갑니다.</p>
+    <h2>2. 선정 발표</h2><p>발표일에 내 체험 화면과 문자로 결과를 알려드립니다.</p>
+    <h2>3. 체험</h2><p>방문형은 안내된 방법으로 예약 후 방문하고, 배송형은 택배로 제품을 받습니다.</p>
+    <h2>4. 리뷰 등록</h2><p>미션에 맞게 리뷰를 올린 뒤, 내 체험 화면에 리뷰 주소를 등록하면 끝입니다. 리뷰 첫머리에 대가성 문구를 꼭 넣어 주세요.</p>`
+};
+function viewDoc(k) { $app.innerHTML = `<div class="wrap"><div class="doc">${DOCS[k]()}</div></div>`; }
+
+// ───────── 라우터 ─────────
+async function loadMe() {
+  const { user } = await api('/api/me');
+  state.user = user;
+  renderUser();
+}
+function teardown() {
+  state.timers.forEach(clearInterval);
+  state.observers.forEach((o) => o.disconnect());
+  state.cleanup.forEach((f) => f());
+  state.timers = []; state.observers = []; state.cleanup = [];
+  $('#sticky-cta').innerHTML = '';
+  $('#modal-root').innerHTML = '';
+}
+async function route() {
+  teardown();
+  const h = location.hash.replace(/\?.*$/, '') || '#/';
+  let m;
+  window.scrollTo({ top: 0 });
+  $app.style.animation = 'none'; void $app.offsetWidth; $app.style.animation = '';
+  markGnb();
+  try {
+    if (h === '#/' || h === '') return await viewHome();
+    if (h === '#/list') return await viewList();
+    if (h === '#/japan') return await viewJapan();
+    if ((m = h.match(/^#\/c\/(\d+)$/))) return await viewDetail(m[1]);
+    if (h === '#/login') return viewLogin();
+    if (h === '#/signup') return viewSignup();
+    if (h === '#/my') return await viewMy();
+    if (h === '#/admin') return await viewAdmin();
+    if (h === '#/admin/new') return await viewAdminForm(null);
+    if ((m = h.match(/^#\/admin\/edit\/(\d+)$/))) return await viewAdminForm(m[1]);
+    if ((m = h.match(/^#\/admin\/c\/(\d+)$/))) return await viewAdminApplicants(m[1]);
+    if (['#/terms', '#/privacy', '#/guide'].includes(h)) return viewDoc(h.slice(2));
+    $app.innerHTML = '<div class="wrap"><div class="empty"><b>페이지를 찾을 수 없습니다</b><a class="btn" href="#/">홈으로</a></div></div>';
+  } catch (e) {
+    $app.innerHTML = `<div class="wrap"><div class="empty"><b>${esc(e.message)}</b><a class="btn" href="#/">홈으로</a></div></div>`;
+  }
+}
+
+// ───────── 고르기 목록: 브라우저 기본 목록 대신 사이트 모양으로 ─────────
+const DD_ARROW = '<svg class="dd-ar" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>';
+const DD_CHECK = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7.2l3 3 6-6.4" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function closeDropdowns(except) {
+  $$('.dd.open').forEach((d) => { if (d !== except) { d.classList.remove('open'); d.querySelector('.dd-btn').setAttribute('aria-expanded', 'false'); } });
+}
+function enhanceSelect(sel) {
+  if (sel.dataset.dd) return;
+  sel.dataset.dd = '1';
+  const wrap = document.createElement('div');
+  wrap.className = 'dd' + (sel.closest('.fbar') ? ' dd-pill' : ' dd-field') + (sel.classList.contains('sortsel') ? ' dd-sort' : '');
+  sel.parentNode.insertBefore(wrap, sel);
+  wrap.appendChild(sel);
+  sel.tabIndex = -1;
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'dd-btn';
+  btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false');
+  if (sel.getAttribute('aria-label')) btn.setAttribute('aria-label', sel.getAttribute('aria-label'));
+  const menu = document.createElement('div');
+  menu.className = 'dd-menu'; menu.setAttribute('role', 'listbox');
+  const draw = () => {
+    btn.innerHTML = `<span>${esc(sel.options[sel.selectedIndex]?.text || '')}</span>${DD_ARROW}`;
+    menu.innerHTML = [...sel.options].map((o, i) => `<button type="button" role="option" data-i="${i}" aria-selected="${i === sel.selectedIndex}" class="${i === sel.selectedIndex ? 'on' : ''}"><span>${esc(o.text)}</span>${i === sel.selectedIndex ? DD_CHECK : ''}</button>`).join('');
+  };
+  draw();
+  wrap.append(btn, menu);
+  const open = () => {
+    closeDropdowns(wrap);
+    wrap.classList.remove('up', 'right');
+    wrap.classList.add('open'); btn.setAttribute('aria-expanded', 'true');
+    const r = menu.getBoundingClientRect();
+    if (r.right > window.innerWidth - 8) wrap.classList.add('right');
+    if (r.bottom > window.innerHeight - 8 && wrap.getBoundingClientRect().top > r.height + 16) wrap.classList.add('up');
+    (menu.querySelector('.on') || menu.firstElementChild)?.focus({ preventScroll: true });
+  };
+  btn.addEventListener('click', (e) => { e.stopPropagation(); if (wrap.classList.contains('open')) closeDropdowns(); else open(); });
+  btn.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); open(); } });
+  menu.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const b = e.target.closest('[data-i]');
+    if (!b) return;
+    const changed = sel.selectedIndex !== +b.dataset.i;
+    sel.selectedIndex = +b.dataset.i;
+    draw(); closeDropdowns(); btn.focus();
+    if (changed) sel.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  menu.addEventListener('keydown', (e) => {
+    const items = [...menu.children];
+    const i = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); items[Math.min(items.length - 1, i + 1)].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); items[Math.max(0, i - 1)].focus(); }
+    else if (e.key === 'Escape' || e.key === 'Tab') { e.stopPropagation(); closeDropdowns(); btn.focus(); }
+  });
+  sel.addEventListener('change', draw);
+}
+document.addEventListener('click', () => closeDropdowns());
+window.addEventListener('resize', () => closeDropdowns());
+const ddScan = () => $$('#app select, #modal-root select').forEach(enhanceSelect);
+new MutationObserver(ddScan).observe(document.body, { childList: true, subtree: true });
+
+renderGnb();
+renderFooter();
+window.addEventListener('hashchange', route);
+loadMe().catch(() => {}).finally(route);
