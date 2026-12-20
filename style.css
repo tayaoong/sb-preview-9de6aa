@@ -777,3 +777,27 @@ html[lang="ja"] body { font-family: 'Pretendard Variable', Pretendard, -apple-sy
 .card:not(.sk) { display: flex; flex-direction: column; }
 .card .tk { flex: 1; display: flex; flex-direction: column; }
 .card .cb { flex: 1; }
+
+/* 상세 페이지 체험권 */
+.dtk { margin-top: 20px; filter: drop-shadow(0 0 .6px rgba(0,0,0,.3)) drop-shadow(0 3px 10px rgba(0,0,0,.06)); }
+.dtk-top, .dtk-bot { --r: 11px; }
+.dtk-top { background: #FFF6F1; border-radius: 14px 14px 0 0; padding: 16px 20px 20px;
+  -webkit-mask: radial-gradient(circle var(--r) at left bottom, #0000 97%, #000) left / 51% 100% no-repeat, radial-gradient(circle var(--r) at right bottom, #0000 97%, #000) right / 51% 100% no-repeat;
+          mask: radial-gradient(circle var(--r) at left bottom, #0000 97%, #000) left / 51% 100% no-repeat, radial-gradient(circle var(--r) at right bottom, #0000 97%, #000) right / 51% 100% no-repeat; }
+.dtk-bot { position: relative; background: #fff; border-radius: 0 0 14px 14px; padding: 18px 20px 16px;
+  -webkit-mask: radial-gradient(circle var(--r) at left top, #0000 97%, #000) left / 51% 100% no-repeat, radial-gradient(circle var(--r) at right top, #0000 97%, #000) right / 51% 100% no-repeat;
+          mask: radial-gradient(circle var(--r) at left top, #0000 97%, #000) left / 51% 100% no-repeat, radial-gradient(circle var(--r) at right top, #0000 97%, #000) right / 51% 100% no-repeat; }
+.dtk-bot::before { content: ''; position: absolute; left: 18px; right: 18px; top: 0; border-top: 2px dashed #E9D9CE; }
+.dtk-hd { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.dtk-hd span { font-size: 12.5px; font-weight: 900; color: var(--pt); letter-spacing: 1px; }
+.dtk-hd em { font-style: normal; font-size: 12.5px; font-weight: 700; color: #C2A99A; font-variant-numeric: tabular-nums; }
+.dtk .offer-box { margin: 0; padding: 0; background: none; border-radius: 0; }
+.dtk .offer-box b { font-size: 19px; }
+.dtk .sched { margin-top: 4px; }
+.dtk .countdown { margin: 18px 0 12px; }
+.dtk .gauge { margin-bottom: 4px; }
+.dt-info .dtk + .my-state, .dt-info .dtk + .cta { margin-top: 18px; }
+@media (max-width: 768px) {
+  .dtk-top { padding: 14px 16px 18px; }
+  .dtk-bot { padding: 16px 16px 14px; }
+}

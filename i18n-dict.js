@@ -953,3 +953,4 @@ Object.assign(window.I18N_DICT, {
   "체험권 No.#": ["Ticket No.#", "体験チケット No.#"],
   "당첨": ["PICKED", "当選"]
 });
+Object.assign(window.I18N_DICT, { "체험권": ["TICKET", "体験チケット"] });

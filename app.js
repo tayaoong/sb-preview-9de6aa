@@ -536,7 +536,12 @@ async function viewDetail(id) {
         <div class="tags">${jp ? '<span class="tag jp-tag"><i></i>일본</span>' : ''}<span class="tag pt">${esc(c.type)}</span><span class="tag">${chIcon(c.channel)} ${esc(c.channel)}</span><span class="tag">${esc(c.category)}</span>${c.region ? `<span class="tag">${esc(c.region)}</span>` : ''}</div>
         <h1>${titleHTML(c)}</h1>
         <div class="brandline">${esc(c.brand)}</div>
-        <div class="offer-box"><span>제공내역</span><b>${esc(c.offer)}</b></div>
+        <div class="dtk">
+          <div class="dtk-top">
+            <div class="dtk-hd"><span>체험권</span><em>No.${String(c.id).padStart(4, '0')}</em></div>
+            <div class="offer-box"><span>제공내역</span><b>${esc(c.offer)}</b></div>
+          </div>
+          <div class="dtk-bot">
         <dl class="sched">
           <dt>신청기간</dt><dd>~ ${md(c.apply_end)}${open ? `<em>${n === 0 ? '오늘 마감' : 'D-' + n}</em>` : ''}</dd>
           <dt>선정발표</dt><dd>${md(c.announce_date)}</dd>
@@ -546,6 +551,8 @@ async function viewDetail(id) {
         <div class="countdown ${open ? '' : 'closed'}"><span class="lbl">${open ? '모집 마감까지' : '모집 종료'}</span><span class="t" id="cd">${open ? '' : '다음 모집을 기다려 주세요'}</span></div>
         <div class="apply-stat"><span>신청</span><b>${c.applicants}</b><span>/ ${c.recruit_count}명</span><span class="ratio">경쟁률 <strong>${ratio.toFixed(1)}</strong> : 1</span></div>
         <div class="gauge"><i id="gauge"></i></div>
+          </div>
+        </div>
         ${myMsg ? `<div class="my-state ${mine.status}">${mine.status === 'selected' || mine.status === 'reviewed' ? '<span class="stamp">당첨</span>' : ''}${myMsg}</div>` : ''}
         <div class="cta" id="cta">
           <button class="btn btn-icon btn-lg like-btn ${likes.has(c.id) ? 'on' : ''}" data-like="${c.id}" aria-label="찜하기">${HEART}</button>
