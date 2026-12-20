@@ -737,3 +737,43 @@ html[lang="ja"] body { font-family: 'Pretendard Variable', Pretendard, -apple-sy
   .pg-acts { width: 100%; }
   .pg-acts .btn { flex: 1; }
 }
+
+/* ================= 체험권 티켓 카드 ================= */
+.card { filter: drop-shadow(0 0 .6px rgba(0,0,0,.28)) drop-shadow(0 2px 6px rgba(0,0,0,.06)); }
+.card .tk {
+  --stub: 42px;
+  background: #fff; border-radius: 12px; overflow: hidden;
+  -webkit-mask: radial-gradient(circle 10px at left calc(100% - var(--stub)), #0000 97%, #000) left / 51% 100% no-repeat,
+                radial-gradient(circle 10px at right calc(100% - var(--stub)), #0000 97%, #000) right / 51% 100% no-repeat;
+          mask: radial-gradient(circle 10px at left calc(100% - var(--stub)), #0000 97%, #000) left / 51% 100% no-repeat,
+                radial-gradient(circle 10px at right calc(100% - var(--stub)), #0000 97%, #000) right / 51% 100% no-repeat;
+  transition: transform .35s var(--ease);
+}
+.card:hover .tk { transform: translateY(-3px); }
+.card .thumb { border-radius: 0; aspect-ratio: 5 / 4; }
+.card .thumb::after { border-radius: 0; box-shadow: none; }
+.card .cb { padding: 12px 14px 14px; }
+.card .ct { margin-top: 4px; }
+.tk-stub { position: relative; height: var(--stub); background: #FBF8F5; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 14px; }
+.tk-stub::before { content: ''; position: absolute; left: 14px; right: 14px; top: -1px; border-top: 2px dashed #E2DCD6; }
+.tk-no { font-size: 11.5px; font-weight: 700; color: #B9A99A; letter-spacing: .3px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tk-stub .cc { margin: 0; font-size: 12.5px; gap: 6px; white-space: nowrap; }
+.sk .tk-stub::before { border-top-color: #F0F0F0; }
+.sk .cb { padding: 4px 14px 14px; }
+
+/* 당첨 도장 */
+.stamp { display: inline-grid; place-items: center; width: 58px; height: 58px; border: 3px solid var(--pt); border-radius: 50%; color: var(--pt); font-size: 15px; font-weight: 900; letter-spacing: 1px; transform: rotate(-14deg); box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 4px var(--pt); background: rgba(255,255,255,.88); animation: stampIn .5s cubic-bezier(.3,1.6,.5,1) both .15s; flex: none; }
+.stamp.sm { position: absolute; right: -6px; bottom: -6px; z-index: 3; width: 44px; height: 44px; font-size: 11.5px; border-width: 2px; box-shadow: inset 0 0 0 1.5px #fff, inset 0 0 0 3px var(--pt); }
+.myrow .thumb.stamped { overflow: visible; }
+.myrow .thumb.stamped img, .myrow .thumb.stamped .noimg { border-radius: 8px; }
+.my-state:has(.stamp) { display: flex; align-items: center; gap: 12px; }
+@keyframes stampIn { 0% { opacity: 0; transform: rotate(-14deg) scale(2.2); } 60% { opacity: 1; transform: rotate(-14deg) scale(.92); } 100% { opacity: 1; transform: rotate(-14deg) scale(1); } }
+@media (max-width: 768px) {
+  .card .tk { --stub: 38px; }
+  .card .cb { padding: 10px 11px 12px; }
+  .tk-stub { padding: 0 11px; }
+  .tk-no { display: none; }
+}
+.card:not(.sk) { display: flex; flex-direction: column; }
+.card .tk { flex: 1; display: flex; flex-direction: column; }
+.card .cb { flex: 1; }

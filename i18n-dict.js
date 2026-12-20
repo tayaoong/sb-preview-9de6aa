@@ -947,3 +947,9 @@ Object.assign(window.I18N_DICT, {
   "데모라서 문의가 전달되지 않아요. 카톡 상담으로 남겨 주세요": ["This is a demo, so messages aren't delivered. Please reach us on KakaoTalk.", "デモ版のためお問い合わせは届きません。カカオトークでご連絡ください。"],
   "데모라서 문의가 전달되지 않아요": ["This is a demo, so messages aren't delivered.", "デモ版のためお問い合わせは届きません。"]
 });
+
+// ── 체험권 티켓 ──
+Object.assign(window.I18N_DICT, {
+  "체험권 No.#": ["Ticket No.#", "体験チケット No.#"],
+  "당첨": ["PICKED", "当選"]
+});

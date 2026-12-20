@@ -177,7 +177,7 @@ function card(c, today) {
   const n = left(c.apply_end, today);
   const ratio = c.recruit_count ? c.applicants / c.recruit_count : 0;
   const img = safeUrl(c.image);
-  return `<a class="card" href="#/c/${c.id}">
+  return `<a class="card" href="#/c/${c.id}"><div class="tk">
     <div class="thumb ${n < 0 ? 'closed' : ''}">
       ${img ? `<img data-fade src="${esc(img.replace('w=1200', 'w=600'))}" alt="" loading="lazy">` : `<div class="noimg">${esc(c.brand)}</div>`}
       ${ddayTag(c.apply_end, today)}
@@ -188,11 +188,12 @@ function card(c, today) {
       <div class="ch-line">${chIcon(c.channel)}${esc(c.channel)} · ${esc(c.type)}</div>
       <div class="ct">${titleHTML(c)}</div>
       <div class="co">${esc(c.offer)}</div>
-      <div class="cc"><span>신청 <b>${c.applicants}</b> / ${c.recruit_count}명</span>${ratio >= 2 ? `<span class="hot">경쟁 ${ratio.toFixed(1)}:1</span>` : ''}</div>
-    </div></a>`;
+    </div>
+    <div class="tk-stub"><span class="tk-no">체험권 No.${String(c.id).padStart(4, '0')}</span><div class="cc"><span>신청 <b>${c.applicants}</b> / ${c.recruit_count}명</span>${ratio >= 2 ? `<span class="hot">경쟁 ${ratio.toFixed(1)}:1</span>` : ''}</div></div>
+  </div></a>`;
 }
 function skeleton(n) {
-  return Array.from({ length: n }, () => '<div class="card sk"><div class="thumb"></div><div class="bar-sk"></div><div class="bar-sk s"></div></div>').join('');
+  return Array.from({ length: n }, () => '<div class="card sk"><div class="tk"><div class="thumb"></div><div class="cb"><div class="bar-sk"></div><div class="bar-sk s"></div></div><div class="tk-stub"></div></div></div>').join('');
 }
 
 // ───────── 헤더 ─────────
@@ -545,7 +546,7 @@ async function viewDetail(id) {
         <div class="countdown ${open ? '' : 'closed'}"><span class="lbl">${open ? '모집 마감까지' : '모집 종료'}</span><span class="t" id="cd">${open ? '' : '다음 모집을 기다려 주세요'}</span></div>
         <div class="apply-stat"><span>신청</span><b>${c.applicants}</b><span>/ ${c.recruit_count}명</span><span class="ratio">경쟁률 <strong>${ratio.toFixed(1)}</strong> : 1</span></div>
         <div class="gauge"><i id="gauge"></i></div>
-        ${myMsg ? `<div class="my-state ${mine.status}">${myMsg}</div>` : ''}
+        ${myMsg ? `<div class="my-state ${mine.status}">${mine.status === 'selected' || mine.status === 'reviewed' ? '<span class="stamp">당첨</span>' : ''}${myMsg}</div>` : ''}
         <div class="cta" id="cta">
           <button class="btn btn-icon btn-lg like-btn ${likes.has(c.id) ? 'on' : ''}" data-like="${c.id}" aria-label="찜하기">${HEART}</button>
           <button class="btn btn-icon btn-lg" id="share" aria-label="링크 복사"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></button>
@@ -868,7 +869,7 @@ async function viewMy() {
     if (a.status === 'reviewed') extra = `<div class="dates" style="margin-top:6px">리뷰 · <a style="color:var(--pt-d);font-weight:600" href="${esc(safeUrl(a.review_url))}" target="_blank" rel="noopener noreferrer">${esc(a.review_url)}</a></div>`;
     const canCancel = a.status === 'applied' && a.apply_end >= today;
     return `<div class="myrow" style="animation-delay:${i * 50}ms">
-      <a class="thumb" href="#/c/${a.campaign_id}">${safeUrl(a.image) ? `<img data-fade src="${esc(safeUrl(a.image).replace('w=1200', 'w=200'))}" alt="">` : `<div class="noimg" style="font-size:13px">${esc(a.brand)}</div>`}</a>
+      <a class="thumb${a.status === 'selected' || a.status === 'reviewed' ? ' stamped' : ''}" href="#/c/${a.campaign_id}">${a.status === 'selected' || a.status === 'reviewed' ? '<span class="stamp sm">당첨</span>' : ''}${safeUrl(a.image) ? `<img data-fade src="${esc(safeUrl(a.image).replace('w=1200', 'w=200'))}" alt="">` : `<div class="noimg" style="font-size:13px">${esc(a.brand)}</div>`}</a>
       <div>${statusTag(a.status)}
         <h4><a href="#/c/${a.campaign_id}">${esc(a.title)}</a></h4>
         ${a.trip_start ? `<div class="dates">일본 방문 ${md(a.trip_start)} ~ ${md(a.trip_end)} · ${a.party}명</div>` : ''}
