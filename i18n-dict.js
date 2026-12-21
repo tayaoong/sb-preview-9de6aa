@@ -954,3 +954,17 @@ Object.assign(window.I18N_DICT, {
   "당첨": ["PICKED", "当選"]
 });
 Object.assign(window.I18N_DICT, { "체험권": ["TICKET", "体験チケット"] });
+Object.assign(window.I18N_DICT, {
+  "야키토리 고엔": ["Yakitori Goen", "焼き鳥 ご縁"],
+  "야키토리 고엔 꼬치 코스 #인": ["Yakitori Goen skewer course for #", "焼き鳥 ご縁 串コース #名"],
+  "서울 송파": ["Songpa, Seoul", "ソウル・松坡"], "송파": ["Songpa", "松坡"],
+  "#꼬치 코스 #인 + 오뎅탕 + 하이볼 #잔": ["#-skewer course for # + oden hot pot + # highballs", "串#本コース #名分 + おでん鍋 + ハイボール#杯"],
+  "화·수·목·일": ["Tue, Wed, Thu, Sun", "火・水・木・日"],
+  "선정 후 안내되는 번호로 예약": ["Book through the number we send you after selection", "当選後にお知らせする番号で予約"],
+  "서울 송파구 위례성대로#길 #-# (방이동": ["#-# Wiryeseong-daero #-gil, Songpa-gu, Seoul (Bangi-dong", "ソウル松坡区 慰礼城大路#キル #-#(芳荑洞"],
+  "방이역 근처, 숯불에 한 꼬치씩 굽는 야키토리 집이에요.": ["A yakitori spot near Bangi Station, grilling every skewer over charcoal.", "芳荑駅すぐ、炭火で一本ずつ焼き上げる焼き鳥屋です。"],
+  "꼬치 코스에 따끈한 오뎅탕과 하이볼까지 #인이 함께 즐길 수 있어요.": ["A skewer course, hot oden soup and highballs for # to share.", "串コースに熱々のおでん鍋、ハイボールまで#名で楽しめます。"],
+  "음식 사진 #장 이상 (꼬치·오뎅탕·하이볼·외관·내부 포함": ["At least # food photos (skewers, oden, highballs, exterior and interior", "料理写真#枚以上(串・おでん・ハイボール・外観・店内を含む"],
+  "본문 #,#자 이상, 지도 첨부": ["#,#+ characters, with a map", "本文#,#字以上、地図を添付"],
+  "만 #세 미만은 신청할 수 없습니다 (주류 제공).": ["Must be # or older to apply (alcohol is served).", "#歳未満は応募できません(お酒の提供あり)。"]
+});
